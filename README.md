@@ -1,19 +1,22 @@
 # goal-track
 
-**ရှာမယ် — နေ့စဉ် ဝင်ငွေ ပန်းတိုင်**
+**GoldTrack — Trade. Reinvest. Compound.**
 
-နေ့စဉ် ဝင်ငွေ ပန်းတိုင်ချပြီး လိုက်မှတ်တဲ့ React app လေးပါ။ ဒီနေ့ ပန်းတိုင်မပြည့်ရင် လိုနေတဲ့ပမာဏကို နောက်ရက်ပန်းတိုင်ပေါ် ထပ်ပေါင်းပေးပါတယ်။
+A React app for a compounding gold-trade plan: start with a capital and your own hourly return target (default 0 — you type your rate), then roll everything you make into the next day's capital. Every day's profit becomes tomorrow's trading capital, so tomorrow's hourly and daily targets grow with it. Rest days can be skipped — no target, and capital carries over unchanged to the next trading day.
 
-## လုပ်ဆောင်ချက်များ
+## Features
 
-- ပန်းတိုင်ကာလ ရွေးချယ်နိုင်ခြင်း — တစ်နေ့ / တစ်ပတ် / တစ်လ / တစ်နှစ်
-- တစ်နာရီ၊ တစ်နေ့၊ တစ်ပတ်၊ တစ်လ၊ တစ်နှစ် ပန်းတိုင်များ အလိုအလျောက် တွက်ချက်ခြင်း
-- ငွေကြေး — ကျပ်, ฿, $, S$, RM
-- ဒီနေ့ မပြည့်ရင် လိုနေမှုကို နောက်ရက်ဆက်ဆောင်းခြင်း (carryover)
-- ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်းထည့် / ဖျက် / နောက်ကြောင်းပြန်ဖြည့် (ထွက်ငွေကို ရှာထားတဲ့ငွေထဲက နုတ်ပြီး အသားတင်နဲ့ ပန်းတိုင်တွက်သည်)
-- ၇ ရက် bar chart နှင့် မှတ်တမ်းစာရင်း
-- ဆက်တင် ပြင်ဆင် / အသစ်ပြန်စနိုင်ခြင်း
-- localStorage မှာ data သိမ်းဆည်းခြင်း (midnight ရက်ပြောင်းလျှင် အလိုအလျောက် ရွှေ့ပေးသည်)
+- Compounding plan: starting capital, hourly return % (you choose, default 0), trading hours per day, currency, start date
+- Daily target = capital × hourly return × hours per day; hourly target = capital × hourly return
+- Log profit / loss (withdrawals) per day — net result is added to capital, so tomorrow's targets grow (or shrink) automatically
+- Skip days: mark any day as a rest day — no target, not counted as missed, capital carries over unchanged (entries on a skipped day are kept on hold until you unskip)
+- Hero card: today's capital, hourly and daily target, progress ring, net, surplus / still needed, and tomorrow's capital
+- Compounding projection: per hour, per day, after 1 week / 1 month / 1 year, daily growth %, plus a next-7-days runway table
+- Progress by period: this week / this month / this year against the summed compounded targets
+- Last 7 days bar chart, day-by-day history with capital flow chain (`Capital A → B`), entry list, backfill for past days
+- Edit plan in settings, or restart from today (clears entries)
+- Data stored in localStorage; the day rolls over automatically at midnight
+- Apple Liquid Glass UI
 
 ## Run
 
@@ -22,7 +25,7 @@ npm install
 npm run dev
 ```
 
-Build အတွက် —
+Build:
 
 ```bash
 npm run build

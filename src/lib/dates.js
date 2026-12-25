@@ -29,36 +29,44 @@ export function diffDays(a, b) {
 }
 
 export function startOfWeek(key) {
-  return addDays(key, -parseKey(key).getDay());
+  const day = parseKey(key).getDay();
+  return addDays(key, -(day === 0 ? 6 : day - 1));
 }
 
-const MY_MONTHS = ['ဇန်နဝါရီ', 'ဖေဖော်ဝါရီ', 'မတ်', 'ဧပြီ', 'မေ', 'ဇွန်', 'ဇူလိုင်', 'ဩဂုတ်', 'စက်တင်ဘာ', 'အောက်တိုဘာ', 'နိုဝင်ဘာ', 'ဒီဇင်ဘာ'];
-const MY_DAYS = ['တနင်္ဂနွေ', 'တနင်္လာ', 'အင်္ဂါ', 'ဗုဒ္ဓဟူး', 'ကြာသပတေး', 'သောကြာ', 'စနေ'];
-const MY_DAYS_SHORT = ['နွေ', 'လာ', 'အင်း', 'ဟူး', 'ကြာ', 'သော', 'စနေ'];
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function formatDateLong(key) {
   const d = parseKey(key);
-  return `${MY_MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
 }
 
 export function formatDateShort(key) {
   const d = parseKey(key);
-  return `${MY_MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;
 }
 
 export function formatRange(start, end) {
   const a = parseKey(start);
   const b = parseKey(end);
   if (a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()) {
-    return `${MY_MONTHS[a.getMonth()]} ${a.getDate()} – ${b.getDate()}`;
+    return `${MONTHS_SHORT[a.getMonth()]} ${a.getDate()} – ${b.getDate()}`;
+  }
+  if (a.getFullYear() !== b.getFullYear()) {
+    return `${formatDateShort(start)}, ${a.getFullYear()} – ${formatDateShort(end)}, ${b.getFullYear()}`;
   }
   return `${formatDateShort(start)} – ${formatDateShort(end)}`;
 }
 
 export function weekdayName(key) {
-  return MY_DAYS[parseKey(key).getDay()];
+  return DAYS[parseKey(key).getDay()];
 }
 
 export function weekdayShort(key) {
-  return MY_DAYS_SHORT[parseKey(key).getDay()];
+  return DAYS_SHORT[parseKey(key).getDay()];
 }

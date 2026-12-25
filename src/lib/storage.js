@@ -1,4 +1,4 @@
-const KEY = 'shamay.goal.v1';
+const KEY = 'shamay.compound.v1';
 
 export function loadState() {
   try {

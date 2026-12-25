@@ -1,37 +1,37 @@
-import { useMemo, useState } from 'react';
-import { PERIODS, PERIOD_LABEL, deriveTargets } from '../lib/goal';
-import { CURRENCY_LIST, formatMoney } from '../lib/format';
+import { useState } from 'react';
+import { CURRENCY_LIST, formatMoney, formatRate } from '../lib/format';
 import { todayKey } from '../lib/dates';
+import { cleanDec, cleanInt } from '../lib/input';
+import { DEFAULT_PLAN, projectionFrom } from '../lib/plan';
 import { BrandMark, Icon } from './ui';
 import TargetGrid from './TargetGrid';
 
-const cleanInt = (v) => v.replace(/[^\d]/g, '').slice(0, 12);
-const cleanNum = (v) => {
-  const s = v.replace(/[^\d.]/g, '');
-  const i = s.indexOf('.');
-  return i === -1 ? s.slice(0, 2) : s.slice(0, i + 1) + s.slice(i + 1).replace(/\./g, '').slice(0, 1);
-};
-
 export default function Onboarding({ onCreate }) {
   const today = todayKey();
-  const [period, setPeriod] = useState('day');
-  const [amount, setAmount] = useState('');
-  const [currency, setCurrency] = useState('MMK');
-  const [hours, setHours] = useState('8');
+  const [capital, setCapital] = useState(String(DEFAULT_PLAN.capital));
+  const [currency, setCurrency] = useState(DEFAULT_PLAN.currency);
+  const [rate, setRate] = useState(String(DEFAULT_PLAN.hourlyRate));
+  const [hours, setHours] = useState(String(DEFAULT_PLAN.hoursPerDay));
   const [startDate, setStartDate] = useState(today);
 
-  const amountNum = Number(amount);
+  const capitalNum = Number(capital);
+  const rateNum = Number(rate);
   const hoursNum = Number(hours);
-  const valid = amountNum > 0 && hoursNum >= 1 && hoursNum <= 24 && !!startDate && startDate <= today;
-  const targets = useMemo(
-    () => deriveTargets({ period, amount: amountNum, hoursPerDay: hoursNum }),
-    [period, amountNum, hoursNum]
-  );
+  const valid =
+    capitalNum > 0 &&
+    rateNum > 0 &&
+    rateNum <= 100 &&
+    hoursNum >= 1 &&
+    hoursNum <= 24 &&
+    !!startDate &&
+    startDate <= today;
+  const plan = { capital: capitalNum, hourlyRate: rateNum, hoursPerDay: hoursNum, currency };
+  const targets = projectionFrom(capitalNum, plan);
 
   const submit = (e) => {
     e.preventDefault();
     if (!valid) return;
-    onCreate({ period, amount: amountNum, hoursPerDay: hoursNum, currency, startDate });
+    onCreate({ ...plan, startDate });
   };
 
   return (
@@ -42,37 +42,29 @@ export default function Onboarding({ onCreate }) {
 
       <header className="ob-hero">
         <h1>
-          ဒီနေ့ ဘယ်လောက်
+          Trade gold. Reinvest.
           <br />
-          <span className="hl">ရှာမလဲ?</span>
+          <span className="hl">Compound.</span>
         </h1>
-        <p>နေ့စဉ် ဝင်ငွေ ပန်းတိုင်ချပြီး လိုက်မှတ်ပါ။ ဒီနေ့ မပြည့်ခဲ့ရင် နောက်ရက်မှာ လိုနေတာပါ ထပ်ဆောင်းရှာရမယ်။</p>
+        <p>
+          Start with your capital and an hourly return target. Log each day's result — everything you earn rolls into
+          tomorrow's capital, so every day's hourly target grows with it.
+        </p>
       </header>
 
       <form className="card ob-form" onSubmit={submit}>
         <div className="field">
-          <label>ပန်းတိုင် ကာလ</label>
-          <div className="segmented">
-            {PERIODS.map((p) => (
-              <button key={p.id} type="button" className={period === p.id ? 'active' : ''} onClick={() => setPeriod(p.id)}>
-                {p.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="field">
-          <label htmlFor="ob-amount">{PERIOD_LABEL[period]} ရှာရမယ့် ပမာဏ</label>
+          <label htmlFor="ob-capital">Starting capital</label>
           <div className="amount-field">
             <input
-              id="ob-amount"
+              id="ob-capital"
               inputMode="numeric"
               autoComplete="off"
-              placeholder="10,000"
-              value={amount}
-              onChange={(e) => setAmount(cleanInt(e.target.value))}
+              placeholder="100,000"
+              value={capital}
+              onChange={(e) => setCapital(cleanInt(e.target.value))}
             />
-            <select value={currency} onChange={(e) => setCurrency(e.target.value)} aria-label="ငွေကြေး">
+            <select value={currency} onChange={(e) => setCurrency(e.target.value)} aria-label="Currency">
               {CURRENCY_LIST.map((c) => (
                 <option key={c.code} value={c.code}>
                   {c.label}
@@ -84,52 +76,75 @@ export default function Onboarding({ onCreate }) {
 
         <div className="field-row">
           <div className="field">
-            <label htmlFor="ob-hours">တစ်နေ့ အလုပ်ချိန်</label>
+            <label htmlFor="ob-rate">Hourly return</label>
             <div className="text-field">
-              <input id="ob-hours" inputMode="decimal" value={hours} onChange={(e) => setHours(cleanNum(e.target.value))} />
-              <span className="affix">နာရီ</span>
+              <input
+                id="ob-rate"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0"
+                value={rate}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setRate(cleanDec(e.target.value, 3, 2))}
+              />
+              <span className="affix">%/hr</span>
             </div>
           </div>
           <div className="field">
-            <label htmlFor="ob-start">စတင်မယ့်ရက်</label>
+            <label htmlFor="ob-hours">Trading hours / day</label>
             <div className="text-field">
               <input
-                id="ob-start"
-                type="date"
-                max={today}
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value || today)}
+                id="ob-hours"
+                inputMode="decimal"
+                autoComplete="off"
+                value={hours}
+                onChange={(e) => setHours(cleanDec(e.target.value, 2, 1))}
               />
+              <span className="affix">hrs</span>
             </div>
+          </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="ob-start">Start date</label>
+          <div className="text-field">
+            <input
+              id="ob-start"
+              type="date"
+              max={today}
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value || today)}
+            />
           </div>
         </div>
 
         {valid && (
           <div className="ob-preview">
             <div className="ob-preview-title">
-              <Icon name="target" size={14} /> {PERIOD_LABEL[period]} {formatMoney(amountNum, currency)} ဆိုရင် ဒီလိုခွဲပါမယ်
+              <Icon name="trend" size={14} /> {formatMoney(capitalNum, currency)} at {formatRate(rateNum)}%/hr ·{' '}
+              {hoursNum} hrs/day
             </div>
-            <TargetGrid targets={targets} currency={currency} hoursPerDay={hoursNum} />
+            <TargetGrid targets={targets} currency={currency} />
           </div>
         )}
 
         <button className="btn-primary ob-cta" type="submit" disabled={!valid}>
-          ပန်းတိုင်သတ်မှတ်ပြီး စတင်မယ် <Icon name="arrowRight" size={18} />
+          Start compounding <Icon name="arrowRight" size={18} />
         </button>
       </form>
 
       <div className="ob-steps">
         <div className="step">
           <span className="step-num">1</span>
-          <p>ပန်းတိုင်သတ်မှတ်ပါ</p>
+          <p>Set capital &amp; hourly return</p>
         </div>
         <div className="step">
           <span className="step-num">2</span>
-          <p>ရှာလို့ရတာ ထည့်ပါ</p>
+          <p>Log each day's profit or loss</p>
         </div>
         <div className="step">
           <span className="step-num">3</span>
-          <p>မပြည့်ရင် နောက်ရက်ဆက်ဖြည့်ပါ</p>
+          <p>Profit rolls into tomorrow's capital</p>
         </div>
       </div>
     </div>

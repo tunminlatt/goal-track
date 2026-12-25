@@ -51,6 +51,18 @@ const ICONS = {
       <path d="M16 13.5h2" />
     </>
   ),
+  trend: (
+    <>
+      <path d="M3 17l6-6 4 4 8-8" />
+      <path d="M15 7h6v6" />
+    </>
+  ),
+  skip: (
+    <>
+      <path d="M5 5l9 7-9 7V5z" />
+      <path d="M19 5v14" />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 20, strokeWidth = 1.8, className, style }) {
@@ -94,11 +106,11 @@ export function ProgressRing({ pct, size = 96, stroke = 9, children }) {
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
         <defs>
           <linearGradient id="heroRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#D9FA8C" />
-            <stop offset="100%" stopColor="#7CE3A5" />
+            <stop offset="0%" stopColor="#34c759" />
+            <stop offset="100%" stopColor="#0a84ff" />
           </linearGradient>
         </defs>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.13)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(60,60,67,0.12)" strokeWidth={stroke} />
         <circle
           className="ring-fill"
           cx={size / 2}
@@ -124,14 +136,14 @@ export function BrandMark({ withName = false }) {
     <div className="brand">
       <span className="brand-mark" aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-          <path d="M4 17l5-5 4 3.5L19 8" stroke="#C6F26B" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="19" cy="8" r="2.2" fill="#C6F26B" />
+          <path d="M4 17l5-5 4 3.5L19 8" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="19" cy="8" r="2.2" fill="#FFFFFF" />
         </svg>
       </span>
       {withName && (
         <span className="brand-text">
-          <span className="brand-name">ရှာမယ်</span>
-          <span className="brand-sub">နေ့စဉ် ဝင်ငွေ ပန်းတိုင်</span>
+          <span className="brand-name">GoldTrack</span>
+          <span className="brand-sub">Gold trade compounder</span>
         </span>
       )}
     </div>

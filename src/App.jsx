@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { todayKey } from './lib/dates';
 import { formatMoney } from './lib/format';
-import { PERIOD_LABEL, computeLedger } from './lib/goal';
+import { computeLedger } from './lib/plan';
 import { loadState, saveState } from './lib/storage';
 import { BrandMark, Icon } from './components/ui';
 import Onboarding from './components/Onboarding';
 import Hero from './components/Hero';
 import AddEntry from './components/AddEntry';
+import Projection from './components/Projection';
 import PeriodCards from './components/PeriodCards';
 import WeekChart from './components/WeekChart';
-import TargetGrid from './components/TargetGrid';
 import History from './components/History';
 import SettingsModal from './components/SettingsModal';
 
@@ -21,7 +21,13 @@ const uid = () =>
 export default function App() {
   const [data, setData] = useState(() => {
     const loaded = loadState();
-    return loaded && loaded.goal ? loaded : { goal: null, entries: [] };
+    return loaded && loaded.plan
+      ? {
+          plan: loaded.plan,
+          entries: loaded.entries,
+          skips: Array.isArray(loaded.skips) ? loaded.skips : [],
+        }
+      : { plan: null, entries: [], skips: [] };
   });
   const [today, setToday] = useState(() => todayKey());
   const [selectedDate, setSelectedDate] = useState(() => todayKey());
@@ -59,15 +65,16 @@ export default function App() {
     toastTimer.current = setTimeout(() => setToast(null), 2400);
   }, []);
 
-  const goal = data.goal;
+  const plan = data.plan;
   const entries = data.entries;
+  const skips = data.skips || [];
 
-  const ledger = useMemo(() => (goal ? computeLedger(goal, entries, today) : null), [goal, entries, today]);
+  const ledger = useMemo(() => (plan ? computeLedger(plan, entries, today, skips) : null), [plan, entries, today, skips]);
 
-  const handleCreate = (g) => {
-    setData({ goal: g, entries: [] });
+  const handleCreate = (p) => {
+    setData({ plan: p, entries: [], skips: [] });
     setSelectedDate(today);
-    showToast('ပန်းတိုင်သတ်မှတ်ပြီးပါပြီ — ယနေ့မှ စတင်ပါပြီ');
+    showToast('Plan set — compounding starts today');
   };
 
   const handleAdd = ({ date, amount, note, type }) => {
@@ -79,12 +86,24 @@ export default function App() {
         { id: uid(), date, amount, note: (note || '').trim(), type: exp ? 'expense' : 'income', createdAt: new Date().toISOString() },
       ],
     }));
-    showToast(`${exp ? '−' : '+'}${formatMoney(amount, goal.currency)} ထည့်ပြီးပါပြီ`);
+    showToast(`${exp ? '−' : '+'}${formatMoney(amount, plan.currency)} added`);
   };
 
   const handleRemove = (id) => {
     setData((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id) }));
-    showToast('ဖျက်ပြီးပါပြီ');
+    showToast('Entry removed');
+  };
+
+  const handleToggleSkip = (date) => {
+    const skipping = !skips.includes(date);
+    setData((d) => {
+      const list = d.skips || [];
+      return {
+        ...d,
+        skips: list.includes(date) ? list.filter((x) => x !== date) : [...list, date],
+      };
+    });
+    showToast(skipping ? 'Day skipped — capital carries over' : 'Day unskipped');
   };
 
   const handlePickDate = (date) => {
@@ -92,73 +111,63 @@ export default function App() {
     addCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const handleSaveGoal = (g) => {
-    setData((d) => ({ ...d, goal: { ...d.goal, ...g } }));
+  const handleSavePlan = (p) => {
+    setData((d) => ({ ...d, plan: { ...d.plan, ...p } }));
     setSettingsOpen(false);
-    showToast('ပန်းတိုင် ပြင်ဆင်ပြီးပါပြီ');
+    showToast('Plan updated');
   };
 
   const handleRestart = () => {
-    setData((d) => ({ ...d, goal: { ...d.goal, startDate: today }, entries: [] }));
+    setData((d) => ({ ...d, plan: { ...d.plan, startDate: today }, entries: [], skips: [] }));
     setSelectedDate(today);
     setSettingsOpen(false);
-    showToast('ဒီနေ့ကနေ အသစ်ပြန်စပါပြီ');
+    showToast('Restarted from today');
   };
 
-  if (!goal) return <Onboarding onCreate={handleCreate} />;
+  if (!plan) return <Onboarding onCreate={handleCreate} />;
 
   return (
     <div className="app">
       <header className="topbar">
         <BrandMark withName />
-        <button type="button" className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="ဆက်တင်">
+        <button type="button" className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Settings">
           <Icon name="gear" size={18} />
         </button>
       </header>
 
       <main className="stack">
-        <Hero ledger={ledger} goal={goal} today={today} />
+        <Hero ledger={ledger} plan={plan} today={today} />
         <AddEntry
           innerRef={addCardRef}
-          goal={goal}
+          plan={plan}
           today={today}
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
           entries={entries}
+          skippedDates={skips}
           onAdd={handleAdd}
           onRemove={handleRemove}
+          onToggleSkip={handleToggleSkip}
         />
-        <PeriodCards ledger={ledger} goal={goal} today={today} />
-        <WeekChart ledger={ledger} goal={goal} today={today} onPickDate={handlePickDate} />
-        <section className="card">
-          <div className="card-head">
-            <h2 className="card-title">
-              <Icon name="target" size={17} className="title-ico" /> ပန်းတိုင် အသေးစိတ်
-            </h2>
-            <span className="card-meta">
-              {PERIOD_LABEL[goal.period]} {formatMoney(goal.amount, goal.currency)}
-            </span>
-          </div>
-          <TargetGrid targets={ledger.targets} currency={goal.currency} hoursPerDay={goal.hoursPerDay} />
-          <p className="grid-note">
-            တစ်နေ့ {goal.hoursPerDay} နာရီ အလုပ်လုပ်မယ်လို့ ယူဆပြီး တစ်နာရီပန်းတိုင်ကို တွက်ထားပါတယ်။
-          </p>
-        </section>
+        <Projection ledger={ledger} plan={plan} today={today} />
+        <PeriodCards ledger={ledger} plan={plan} today={today} />
+        <WeekChart ledger={ledger} plan={plan} today={today} onPickDate={handlePickDate} />
         <History
           ledger={ledger}
-          goal={goal}
+          plan={plan}
           entries={entries}
           onPickDate={handlePickDate}
           onRemove={handleRemove}
+          onToggleSkip={handleToggleSkip}
         />
       </main>
 
       {settingsOpen && (
         <SettingsModal
-          goal={goal}
+          plan={plan}
           today={today}
           onClose={() => setSettingsOpen(false)}
-          onSave={handleSaveGoal}
+          onSave={handleSavePlan}
           onRestart={handleRestart}
         />
       )}

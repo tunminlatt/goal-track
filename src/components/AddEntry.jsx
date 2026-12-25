@@ -4,16 +4,28 @@ import { currencyOf, formatMoney } from '../lib/format';
 import { Icon } from './ui';
 import EntryList from './EntryList';
 
-export default function AddEntry({ goal, today, selectedDate, onSelectDate, entries, onAdd, onRemove, innerRef }) {
+export default function AddEntry({
+  plan,
+  today,
+  selectedDate,
+  onSelectDate,
+  entries,
+  skippedDates = [],
+  onAdd,
+  onRemove,
+  onToggleSkip,
+  innerRef,
+}) {
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [type, setType] = useState('income');
   const [error, setError] = useState('');
   const amountRef = useRef(null);
-  const c = currencyOf(goal.currency);
+  const c = currencyOf(plan.currency);
   const isExpense = type === 'expense';
 
   const isToday = selectedDate === today;
+  const isSkipped = skippedDates.includes(selectedDate);
   const dayEntries = entries
     .filter((e) => e.date === selectedDate)
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
@@ -23,7 +35,7 @@ export default function AddEntry({ goal, today, selectedDate, onSelectDate, entr
 
   const changeDate = (value) => {
     if (!value) return;
-    if (value < goal.startDate) onSelectDate(goal.startDate);
+    if (value < plan.startDate) onSelectDate(plan.startDate);
     else if (value > today) onSelectDate(today);
     else onSelectDate(value);
   };
@@ -37,7 +49,7 @@ export default function AddEntry({ goal, today, selectedDate, onSelectDate, entr
     e.preventDefault();
     const num = Number(amount);
     if (!Number.isFinite(num) || num <= 0) {
-      setError(isExpense ? 'သုံးလိုက်တဲ့ ပမာဏကို အရင်ထည့်ပါ' : 'ရှာလို့ရတဲ့ ပမာဏကို အရင်ထည့်ပါ');
+      setError(isExpense ? 'Enter the loss amount first' : 'Enter the profit amount first');
       amountRef.current?.focus();
       return;
     }
@@ -48,106 +60,131 @@ export default function AddEntry({ goal, today, selectedDate, onSelectDate, entr
     amountRef.current?.focus();
   };
 
-  const dayLabel = isToday ? 'ဒီနေ့' : `${formatDateShort(selectedDate)} (${weekdayName(selectedDate)})`;
+  const dayLabel = isToday ? 'Today' : `${formatDateShort(selectedDate)} (${weekdayName(selectedDate)})`;
 
   return (
     <section className="card add-card" ref={innerRef}>
       <div className="card-head">
         <h2 className="card-title">
-          <Icon name="wallet" size={17} className="title-ico" /> ဝင်ငွေ / ထွက်ငွေ ထည့်မယ်
+          <Icon name="wallet" size={17} className="title-ico" /> Log a trade result
         </h2>
         <div className="date-pick">
           <Icon name="calendar" size={14} />
           <input
             type="date"
             value={selectedDate}
-            min={goal.startDate}
+            min={plan.startDate}
             max={today}
             onChange={(e) => changeDate(e.target.value)}
-            aria-label="ရက်စွဲ"
+            aria-label="Entry date"
           />
           {!isToday && (
             <button type="button" className="link-btn" onClick={() => onSelectDate(today)}>
-              ယနေ့သို့
+              Today
             </button>
           )}
         </div>
       </div>
 
-      <form className="add-form" onSubmit={submit}>
-        <div className="type-toggle" role="group" aria-label="ငွေအမျိုးအစား">
-          <button
-            type="button"
-            className={!isExpense ? 'active' : ''}
-            aria-pressed={!isExpense}
-            onClick={() => pickType('income')}
-          >
-            <Icon name="plus" size={15} strokeWidth={2.4} /> ဝင်ငွေ
-          </button>
-          <button
-            type="button"
-            className={`exp ${isExpense ? 'active' : ''}`}
-            aria-pressed={isExpense}
-            onClick={() => pickType('expense')}
-          >
-            <Icon name="minus" size={15} strokeWidth={2.4} /> ထွက်ငွေ
+      {isSkipped ? (
+        <div className="skip-note">
+          <span className="skip-ico">
+            <Icon name="skip" size={16} strokeWidth={2} />
+          </span>
+          <div className="skip-info">
+            <div className="skip-title">{isToday ? 'Today is skipped' : `${formatDateShort(selectedDate)} is skipped`}</div>
+            <div className="skip-desc">
+              No trade target for this day — your capital carries over to the next trading day.
+              {dayEntries.length > 0 &&
+                ` ${dayEntries.length} saved ${dayEntries.length === 1 ? 'entry is' : 'entries are'} on hold until you unskip.`}
+            </div>
+          </div>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => onToggleSkip(selectedDate)}>
+            Unskip
           </button>
         </div>
+      ) : (
+        <>
+          <form className="add-form" onSubmit={submit}>
+            <div className="type-toggle" role="group" aria-label="Result type">
+              <button
+                type="button"
+                className={!isExpense ? 'active' : ''}
+                aria-pressed={!isExpense}
+                onClick={() => pickType('income')}
+              >
+                <Icon name="plus" size={15} strokeWidth={2.4} /> Profit
+              </button>
+              <button
+                type="button"
+                className={`exp ${isExpense ? 'active' : ''}`}
+                aria-pressed={isExpense}
+                onClick={() => pickType('expense')}
+              >
+                <Icon name="minus" size={15} strokeWidth={2.4} /> Loss
+              </button>
+            </div>
 
-        <div className={`add-amount ${isExpense ? 'exp' : ''}`}>
-          <div className="add-amount-label">
-            {dayLabel} {isExpense ? 'သုံးလိုက်တဲ့ ပမာဏ' : 'ရှာလို့ရတဲ့ ပမာဏ'}
-          </div>
-          <div className="add-amount-row">
-            {!c.suffix && <span className="add-amount-unit">{c.symbol}</span>}
-            <input
-              ref={amountRef}
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="0"
-              value={amount}
-              onChange={(e) => {
-                setAmount(e.target.value.replace(/[^\d]/g, '').slice(0, 12));
-                if (error) setError('');
-              }}
+            <div className={`add-amount ${isExpense ? 'exp' : ''}`}>
+              <div className="add-amount-label">
+                {dayLabel} {isExpense ? 'loss / withdrawal' : 'profit'}
+              </div>
+              <div className="add-amount-row">
+                {!c.suffix && <span className="add-amount-unit">{c.symbol}</span>}
+                <input
+                  ref={amountRef}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="0"
+                  value={amount}
+                  onChange={(e) => {
+                    setAmount(e.target.value.replace(/[^\d]/g, '').slice(0, 12));
+                    if (error) setError('');
+                  }}
+                />
+                {c.suffix && <span className="add-amount-unit">{c.symbol}</span>}
+              </div>
+            </div>
+            <div className="add-row">
+              <input
+                className="add-note"
+                type="text"
+                maxLength={60}
+                placeholder={isExpense ? 'What happened? (optional)' : 'Note (optional)'}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <button className={`btn-primary btn-add ${isExpense ? 'exp' : ''}`} type="submit">
+                <Icon name={isExpense ? 'minus' : 'plus'} size={18} strokeWidth={2.2} /> Add
+              </button>
+            </div>
+            {error && <div className="form-error">{error}</div>}
+          </form>
+
+          <button type="button" className="skip-toggle" onClick={() => onToggleSkip(selectedDate)}>
+            <Icon name="skip" size={13} strokeWidth={2} /> Skip this day — no trade, capital carries over
+          </button>
+
+          <div className="entry-list">
+            <div className="entry-list-head">
+              <span>{isToday ? "Today's entries" : `Entries for ${formatDateShort(selectedDate)}`}</span>
+              {dayEntries.length > 0 && (
+                <span className="entry-totals">
+                  {dayExpense > 0
+                    ? `Profit ${formatMoney(dayIncome, plan.currency)} · Loss −${formatMoney(dayExpense, plan.currency)} · Net ${formatMoney(dayNet, plan.currency)}`
+                    : `Total ${formatMoney(dayIncome, plan.currency)}`}
+                </span>
+              )}
+            </div>
+            <EntryList
+              entries={dayEntries}
+              currency={plan.currency}
+              onRemove={onRemove}
+              emptyText={isToday ? 'No trade results logged today yet' : 'No entries for this day'}
             />
-            {c.suffix && <span className="add-amount-unit">{c.symbol}</span>}
           </div>
-        </div>
-        <div className="add-row">
-          <input
-            className="add-note"
-            type="text"
-            maxLength={60}
-            placeholder={isExpense ? 'ဘာသုံးလဲ (မလိုအပ်ပါ)' : 'မှတ်ချက် (မလိုအပ်ပါ)'}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <button className={`btn-primary btn-add ${isExpense ? 'exp' : ''}`} type="submit">
-            <Icon name={isExpense ? 'minus' : 'plus'} size={18} strokeWidth={2.2} /> ထည့်မယ်
-          </button>
-        </div>
-        {error && <div className="form-error">{error}</div>}
-      </form>
-
-      <div className="entry-list">
-        <div className="entry-list-head">
-          <span>{isToday ? 'ဒီနေ့ ထည့်ထားသမျှ' : `${formatDateShort(selectedDate)} ထည့်ထားသမျှ`}</span>
-          {dayEntries.length > 0 && (
-            <span className="entry-totals">
-              {dayExpense > 0
-                ? `ဝင် ${formatMoney(dayIncome, goal.currency)} · ထွက် −${formatMoney(dayExpense, goal.currency)} · အသားတင် ${formatMoney(dayNet, goal.currency)}`
-                : `စုစုပေါင်း ${formatMoney(dayIncome, goal.currency)}`}
-            </span>
-          )}
-        </div>
-        <EntryList
-          entries={dayEntries}
-          currency={goal.currency}
-          onRemove={onRemove}
-          emptyText={isToday ? 'ဒီနေ့အတွက် ဝင်ငွေ/ထွက်ငွေ မထည့်ရသေးပါ' : 'ဒီရက်အတွက် ဝင်ငွေ/ထွက်ငွေ မထည့်ထားပါ'}
-        />
-      </div>
+        </>
+      )}
     </section>
   );
 }

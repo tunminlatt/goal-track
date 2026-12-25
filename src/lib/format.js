@@ -1,5 +1,5 @@
 export const CURRENCIES = {
-  MMK: { code: 'MMK', symbol: 'ကျပ်', suffix: true, label: 'ကျပ် (MMK)' },
+  MMK: { code: 'MMK', symbol: 'Ks', suffix: true, label: 'Ks (MMK)' },
   THB: { code: 'THB', symbol: '฿', suffix: false, label: '฿ (THB)' },
   USD: { code: 'USD', symbol: '$', suffix: false, label: '$ (USD)' },
   SGD: { code: 'SGD', symbol: 'S$', suffix: false, label: 'S$ (SGD)' },
@@ -24,13 +24,40 @@ export function formatMoney(n, currency = 'MMK') {
   return c.suffix ? `${num} ${c.symbol}` : `${c.symbol}${num}`;
 }
 
+const trimZeros = (v, digits) =>
+  v.toFixed(digits).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+
 export function formatCompact(n) {
   const abs = Math.abs(n);
-  if (abs >= 1_000_000) {
-    const v = n / 1_000_000;
-    return `${v.toFixed(Math.abs(v) >= 10 ? 0 : 1).replace(/\.0$/, '')}M`;
+  const sign = n < 0 ? '-' : '';
+  if (abs >= 1e18) return `${sign}${abs.toExponential(1).replace('e+', 'e')}`;
+  const big = [
+    [1e15, 'Q'],
+    [1e12, 'T'],
+    [1e9, 'B'],
+    [1e6, 'M'],
+  ];
+  for (const [base, unit] of big) {
+    if (abs >= base) {
+      const v = abs / base;
+      return `${sign}${trimZeros(v, v >= 100 ? 0 : v >= 10 ? 1 : 2)}${unit}`;
+    }
   }
-  if (abs >= 10_000) return `${Math.round(n / 1_000)}K`;
-  if (abs >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  if (abs >= 10_000) return `${sign}${Math.round(abs / 1_000)}K`;
+  if (abs >= 1_000) return `${sign}${trimZeros(abs / 1_000, 1)}K`;
   return formatNum(n);
+}
+
+export function formatCompactMoney(n, currency = 'MMK') {
+  const c = currencyOf(currency);
+  const num = formatCompact(n);
+  return c.suffix ? `${num} ${c.symbol}` : `${c.symbol}${num}`;
+}
+
+export function formatSmartMoney(n, currency = 'MMK') {
+  return Math.abs(n) >= 1_000_000 ? formatCompactMoney(n, currency) : formatMoney(n, currency);
+}
+
+export function formatRate(r) {
+  return trimZeros(Number(r) || 0, 2);
 }

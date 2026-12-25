@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { formatDateShort, weekdayShort } from '../lib/dates';
 import { formatMoney, formatNum } from '../lib/format';
-import { overallStats } from '../lib/goal';
+import { overallStats } from '../lib/plan';
 import { Icon } from './ui';
 import EntryList from './EntryList';
 
-export default function History({ ledger, goal, entries, onPickDate, onRemove }) {
+export default function History({ ledger, plan, entries, onPickDate, onRemove, onToggleSkip }) {
   const [showAll, setShowAll] = useState(false);
   const [openDate, setOpenDate] = useState(null);
   const past = ledger.days.filter((d) => !d.isToday).reverse();
@@ -17,37 +17,39 @@ export default function History({ ledger, goal, entries, onPickDate, onRemove })
     <section className="card">
       <div className="card-head">
         <h2 className="card-title">
-          <Icon name="clock" size={17} className="title-ico" /> မှတ်တမ်း
+          <Icon name="clock" size={17} className="title-ico" /> History
         </h2>
-        <span className="card-meta">စတင်သည့်ရက်မှ ယနေ့အထိ</span>
+        <span className="card-meta">
+          Since {formatDateShort(plan.startDate)} · {stats.growthPct >= 0 ? '+' : ''}
+          {Math.round(stats.growthPct)}%
+        </span>
       </div>
 
       <div className="hist-summary">
         <div className="hist-stat">
-          <div className="lbl">စုစုပေါင်း ရှာပြီး</div>
-          <div className="v">{formatMoney(stats.income, goal.currency)}</div>
+          <div className="lbl">Total profit</div>
+          <div className="v">{formatMoney(stats.income, plan.currency)}</div>
         </div>
         <div className="hist-stat">
-          <div className="lbl">စုစုပေါင်း သုံးပြီး</div>
-          <div className="v">{formatMoney(stats.expense, goal.currency)}</div>
+          <div className="lbl">Total loss</div>
+          <div className="v">{formatMoney(stats.expense, plan.currency)}</div>
         </div>
         <div className="hist-stat">
-          <div className="lbl">စုစုပေါင်း အသားတင်</div>
-          <div className="v">{formatMoney(stats.net, goal.currency)}</div>
+          <div className="lbl">Net profit</div>
+          <div className="v">{formatMoney(stats.net, plan.currency)}</div>
         </div>
         <div className="hist-stat">
-          <div className="lbl">ပျမ်းမျှ / ရက်</div>
-          <div className="v">{formatMoney(stats.avg, goal.currency)}</div>
+          <div className="lbl">Current capital</div>
+          <div className="v">{formatMoney(stats.capital, plan.currency)}</div>
         </div>
       </div>
 
       {!past.length ? (
-        <div className="empty">မနက်ဖြန်ကစပြီး ရှာမှုမှတ်တမ်းတွေကို ဒီနေရာမှာ ကြည့်နိုင်ပါမယ်</div>
+        <div className="empty">Past days will show up here starting tomorrow.</div>
       ) : (
         <div className="hist-list">
           {visible.map((d) => {
             const open = openDate === d.date;
-            const surplus = Math.max(0, d.earned - d.required);
             return (
               <div className={`hist-row ${open ? 'open' : ''}`} key={d.date}>
                 <button
@@ -56,48 +58,64 @@ export default function History({ ledger, goal, entries, onPickDate, onRemove })
                   onClick={() => setOpenDate(open ? null : d.date)}
                   aria-expanded={open}
                 >
-                  <span className={`hist-dot ${d.met ? 'ok' : 'miss'}`}>
-                    <Icon name={d.met ? 'check' : 'clock'} size={14} strokeWidth={2.2} />
+                  <span className={`hist-dot ${d.skipped ? 'skip' : d.met ? 'ok' : 'miss'}`}>
+                    <Icon name={d.skipped ? 'skip' : d.met ? 'check' : 'clock'} size={14} strokeWidth={2.2} />
                   </span>
                   <span className="hist-info">
                     <span className="hist-date">
                       {formatDateShort(d.date)} · {weekdayShort(d.date)}
                     </span>
                     <span className="hist-sub">
-                      ရှာပြီး {formatNum(d.income)}
-                      {d.expense > 0.5 ? ` · သုံးပြီး ${formatNum(d.expense)}` : ` / ${formatNum(d.required)}`}
+                      {d.skipped
+                        ? 'Rest day — capital carried over'
+                        : d.expense > 0.5
+                          ? `Profit ${formatNum(d.income)} − Loss ${formatNum(d.expense)}`
+                          : `Net ${formatNum(d.earned)} / ${formatNum(d.target)}`}
                     </span>
                   </span>
-                  <span className={`hist-pill ${d.met ? 'ok' : 'miss'}`}>
-                    {d.met
-                      ? surplus >= 0.5
-                        ? `ပို +${formatMoney(surplus, goal.currency)}`
-                        : 'ပြည့်'
-                      : `လို ${formatMoney(d.shortfall, goal.currency)}`}
+                  <span className={`hist-pill ${d.skipped ? 'skip' : d.met ? 'ok' : 'miss'}`}>
+                    {d.skipped
+                      ? 'Skipped'
+                      : d.met
+                        ? d.surplus >= 0.5
+                          ? `Hit +${formatMoney(d.surplus, plan.currency)}`
+                          : 'Hit'
+                        : `Short ${formatMoney(d.shortfall, plan.currency)}`}
                   </span>
                   <Icon name="chevronDown" size={16} className="hist-chev" />
                 </button>
 
                 {open && (
                   <div className="hist-detail">
-                    {d.shortfall > 0.5 && (
-                      <div className="hist-carry">
-                        <Icon name="info" size={13} />
-                        <span>
-                          ဒီရက်ရဲ့ လိုနေမှု {formatMoney(d.shortfall, goal.currency)} က နောက်ရက်ပန်းတိုင်ထဲ
-                          ကူးသွားပြီး ဆက်ဖြည့်ရပါမယ်။
-                        </span>
-                      </div>
-                    )}
+                    <div className="hist-flow">
+                      <Icon name={d.skipped ? 'skip' : 'trend'} size={13} />
+                      <span>
+                        {d.skipped ? (
+                          <>Skipped — capital {formatMoney(d.capital, plan.currency)} carried over</>
+                        ) : (
+                          <>
+                            Capital {formatMoney(d.capital, plan.currency)} → {formatMoney(d.capitalAfter, plan.currency)} (
+                            {d.growthPct >= 0 ? '+' : ''}
+                            {Number(d.growthPct.toFixed(1))}%)
+                          </>
+                        )}
+                      </span>
+                    </div>
                     <EntryList
                       entries={entriesOn(d.date)}
-                      currency={goal.currency}
+                      currency={plan.currency}
                       onRemove={onRemove}
-                      emptyText="ဒီရက်အတွက် ဝင်ငွေ/ထွက်ငွေ မထည့်ထားပါ"
+                      emptyText={d.skipped ? 'No saved entries — rest day' : 'No entries for this day'}
                     />
-                    <button type="button" className="btn-ghost" onClick={() => onPickDate(d.date)}>
-                      <Icon name="plus" size={13} strokeWidth={2.2} /> ဒီရက်အတွက် ဝင်ငွေ/ထွက်ငွေ ထည့်မယ်
-                    </button>
+                    {d.skipped ? (
+                      <button type="button" className="btn-ghost" onClick={() => onToggleSkip(d.date)}>
+                        <Icon name="skip" size={13} strokeWidth={2} /> Unskip this day
+                      </button>
+                    ) : (
+                      <button type="button" className="btn-ghost" onClick={() => onPickDate(d.date)}>
+                        <Icon name="plus" size={13} strokeWidth={2.2} /> Add entry for this day
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -105,7 +123,7 @@ export default function History({ ledger, goal, entries, onPickDate, onRemove })
           })}
           {past.length > 7 && (
             <button type="button" className="btn-more" onClick={() => setShowAll((v) => !v)}>
-              {showAll ? 'ခေါက်ထားမယ်' : `အားလုံး ကြည့်မယ် (${past.length} ရက်)`}
+              {showAll ? 'Show less' : `Show all (${past.length} days)`}
             </button>
           )}
         </div>
