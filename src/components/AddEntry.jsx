@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { formatDateShort, weekdayName } from '../lib/dates';
-import { currencyOf, formatMoney } from '../lib/format';
+import { currencyOf, formatMoney, formatSmartMoney } from '../lib/format';
 import { Icon } from './ui';
 import EntryList from './EntryList';
 
@@ -80,6 +80,8 @@ export default function AddEntry({
 
   const balance = dayRow ? dayRow.capitalAfter : 0;
   const available = ledger ? Math.max(0, ledger.withdrawn - ledger.deposited) : 0;
+  const base = Number(plan.capital) || 0;
+  const safeNow = Math.max(0, balance - base);
   const zeroCapital = isToday && dayRow && dayRow.capitalAfter <= 0 && !isSkipped;
   const wipeTitle = dayRow?.wiped
     ? 'Capital wiped out'
@@ -110,13 +112,15 @@ export default function AddEntry({
     fillAmount(available);
   };
 
-  const quickFill = isWithdraw
-    ? balance > 0.5 && { label: 'All capital', value: balance }
-    : type === 'expense'
-      ? balance > 0.5 && { label: 'All in', value: balance }
-      : isDeposit && available > 0.5
-        ? { label: 'Re-deposit withdrawn', value: available }
-        : null;
+  const quickFills = [];
+  if (isWithdraw) {
+    if (safeNow > 0.5) quickFills.push({ label: 'Profit above base', value: safeNow });
+    if (balance > 0.5) quickFills.push({ label: 'All capital', value: balance });
+  } else if (type === 'expense') {
+    if (balance > 0.5) quickFills.push({ label: 'All in', value: balance });
+  } else if (isDeposit && available > 0.5) {
+    quickFills.push({ label: 'Re-deposit withdrawn', value: available });
+  }
 
   const submit = (e) => {
     e.preventDefault();
@@ -222,6 +226,12 @@ export default function AddEntry({
                   <span className="hour-text">
                     Target <b>{formatMoney(dayRow.hourly, plan.currency)}</b> · goal capital{' '}
                     <b>{formatMoney(dayRow.hourlyGoal, plan.currency)}</b>
+                    {safeNow > 0.5 && (
+                      <>
+                        {' '}
+                        · safe to withdraw <b className="safe-num">{formatSmartMoney(safeNow, plan.currency)}</b>
+                      </>
+                    )}
                   </span>
                 </div>
               ) : (
@@ -234,12 +244,19 @@ export default function AddEntry({
                 </div>
               ))}
 
-            {quickFill && (
+            {quickFills.length > 0 && (
               <div className="quick-fills">
-                <button type="button" className={`quick-chip ${typeCls}`} onClick={() => fillAmount(quickFill.value)}>
-                  <Icon name={isDeposit ? 'arrowDown' : isWithdraw ? 'arrowUp' : 'minus'} size={12} strokeWidth={2.4} />
-                  {quickFill.label} · {formatMoney(quickFill.value, plan.currency)}
-                </button>
+                {quickFills.map((q) => (
+                  <button
+                    type="button"
+                    key={q.label}
+                    className={`quick-chip ${typeCls}`}
+                    onClick={() => fillAmount(q.value)}
+                  >
+                    <Icon name={isDeposit ? 'arrowDown' : isWithdraw ? 'arrowUp' : 'minus'} size={12} strokeWidth={2.4} />
+                    {q.label} · {formatSmartMoney(q.value, plan.currency)}
+                  </button>
+                ))}
               </div>
             )}
 

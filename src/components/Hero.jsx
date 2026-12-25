@@ -1,4 +1,4 @@
-import { currencyOf, formatMoney, formatNum } from '../lib/format';
+import { currencyOf, formatMoney, formatNum, formatSmartMoney } from '../lib/format';
 import { formatDateLong, weekdayName } from '../lib/dates';
 import { Icon, ProgressRing } from './ui';
 
@@ -104,6 +104,7 @@ export default function Hero({ ledger, plan, today }) {
       : 'Extra hour target';
   const amount = met ? t.target : t.hourly;
   const nextHourTarget = t.hourlyGoal * (ledger.mult - 1);
+  const safeNow = Math.max(0, t.capitalAfter - (Number(plan.capital) || 0));
 
   return (
     <section className={`hero ${met ? 'hero-done' : ''}`}>
@@ -124,6 +125,9 @@ export default function Hero({ ledger, plan, today }) {
             <span className="hero-chip">Capital {formatMoney(t.capitalAfter, plan.currency)}</span>
             <span className="hero-chip">Goal {formatMoney(t.hourlyGoal, plan.currency)}</span>
             <span className="hero-chip">Daily {formatMoney(t.target, plan.currency)}</span>
+            {safeNow > 0.5 && (
+              <span className="hero-chip hero-chip-safe">Safe to withdraw {formatSmartMoney(safeNow, plan.currency)}</span>
+            )}
           </div>
         </div>
         <ProgressRing pct={pct}>

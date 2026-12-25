@@ -11,6 +11,8 @@ A React app for a compounding gold-trade plan: start with a capital and an hourl
 - Log profit / loss (withdrawals) per hour — each result updates capital immediately, so the next hour's target compounds (50%+ growth per hour is fine; huge projections show in compact / scientific notation)
 - Cash transfers: Withdraw takes money out of trading capital, Deposit adds it back (including a one-tap re-deposit of withdrawn savings). Transfers adjust capital immediately but don't consume an hour; day targets count only trading profit/loss
 - Cash flow card: total withdrawn, total re-deposited, withdrawn reserve available to re-deposit, net profit, and current trading capital
+- Safe withdrawal advisor: how much is safe to withdraw now (profit above your base capital), when to take it (after each hour that hits target), and base-recovery progress — once your original capital is withdrawn in total, even a full wipeout leaves you ahead
+- Loss check: the losing side — what one lost hour does to capital (back to base in N winning hours, or wiped in one hour), how many losing hours in a row wipe trading capital, the breakeven loss cushion, and where you stand if wiped out right now
 - Wipeout recovery: when capital reaches 0 (all lost), the app shows a wiped-out state and a re-deposit prompt; depositing restarts compounding — the new day's target is based on the deposited capital
 - Skip days: mark any day as a rest day — no target, not counted as missed, capital carries over unchanged (entries on a skipped day are kept on hold until you unskip)
 - Hero card: today's capital, hourly and daily target, progress ring, net, surplus / still needed, and tomorrow's capital

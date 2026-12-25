@@ -220,6 +220,60 @@ export function overallStats(ledger) {
   };
 }
 
+export function safeWithdrawAdvice(ledger, plan) {
+  const base = Number(plan.capital) || 0;
+  const stats = overallStats(ledger);
+  const safe = Math.max(0, stats.capital - base);
+  const recovered = stats.available;
+  const fullyRecovered = base > 0 && recovered + EPS >= base;
+  const recoveryPct = base > 0 ? Math.min(100, Math.max(0, (recovered / base) * 100)) : 0;
+  return {
+    base,
+    capital: stats.capital,
+    safe,
+    recovered,
+    fullyRecovered,
+    recoveryPct,
+    toRecover: Math.max(0, base - recovered),
+    nextTarget: stats.capital > 0 ? stats.capital * (ledger.mult - 1) : 0,
+  };
+}
+
+export function lossCheck(ledger, plan) {
+  const base = Number(plan.capital) || 0;
+  const stats = overallStats(ledger);
+  const capital = stats.capital;
+  const reserve = stats.available;
+  const mult = ledger.mult;
+  const loss = capital > 0 ? capital * (mult - 1) : 0;
+  const afterLoss = Math.max(0, capital - loss);
+  const cushion = Math.max(0, capital + reserve - base);
+  let hoursToBase = 0;
+  let wipedInOne = false;
+  if (loss > 0.5) {
+    if (afterLoss <= 0.5) {
+      wipedInOne = true;
+    } else if (afterLoss < base - 0.5) {
+      hoursToBase = mult > 1.0001 ? Math.ceil(Math.log(base / afterLoss) / Math.log(mult) - 1e-9) : Infinity;
+    }
+  }
+  const streak = loss > 0.5 ? Math.max(1, Math.ceil(capital / loss - 1e-9)) : 0;
+  return {
+    base,
+    capital,
+    reserve,
+    net: stats.net,
+    mult,
+    loss,
+    afterLoss,
+    cushion,
+    hoursToBase,
+    wipedInOne,
+    streak,
+    vsStartIfWiped: reserve - base,
+  };
+}
+
 export function projectionRunway(ledger, plan, today, count = 7) {
   const { mult, hours } = planRates(plan);
   const t = ledger.today;

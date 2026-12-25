@@ -65,6 +65,18 @@ const ICONS = {
   ),
   arrowUp: <path d="M12 19V5M6 11l6-6 6 6" />,
   arrowDown: <path d="M12 5v14M6 13l6 6 6-6" />,
+  shield: (
+    <>
+      <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  alert: (
+    <>
+      <path d="M10.3 4.3 2.8 18a2 2 0 0 0 1.8 3h14.8a2 2 0 0 0 1.8-3L13.7 4.3a2 2 0 0 0-3.4 0z" />
+      <path d="M12 9.5V14M12 17h.01" />
+    </>
+  ),
   swap: (
     <>
       <path d="M7 4 3 8l4 4" />
