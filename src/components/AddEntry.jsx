@@ -7,15 +7,19 @@ import EntryList from './EntryList';
 export default function AddEntry({ goal, today, selectedDate, onSelectDate, entries, onAdd, onRemove, innerRef }) {
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
+  const [type, setType] = useState('income');
   const [error, setError] = useState('');
   const amountRef = useRef(null);
   const c = currencyOf(goal.currency);
+  const isExpense = type === 'expense';
 
   const isToday = selectedDate === today;
   const dayEntries = entries
     .filter((e) => e.date === selectedDate)
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-  const dayTotal = dayEntries.reduce((s, e) => s + e.amount, 0);
+  const dayIncome = dayEntries.filter((e) => e.type !== 'expense').reduce((s, e) => s + e.amount, 0);
+  const dayExpense = dayEntries.filter((e) => e.type === 'expense').reduce((s, e) => s + e.amount, 0);
+  const dayNet = dayIncome - dayExpense;
 
   const changeDate = (value) => {
     if (!value) return;
@@ -24,26 +28,33 @@ export default function AddEntry({ goal, today, selectedDate, onSelectDate, entr
     else onSelectDate(value);
   };
 
+  const pickType = (t) => {
+    setType(t);
+    if (error) setError('');
+  };
+
   const submit = (e) => {
     e.preventDefault();
     const num = Number(amount);
     if (!Number.isFinite(num) || num <= 0) {
-      setError('ရှာလို့ရတဲ့ ပမာဏကို အရင်ထည့်ပါ');
+      setError(isExpense ? 'သုံးလိုက်တဲ့ ပမာဏကို အရင်ထည့်ပါ' : 'ရှာလို့ရတဲ့ ပမာဏကို အရင်ထည့်ပါ');
       amountRef.current?.focus();
       return;
     }
-    onAdd({ date: selectedDate, amount: Math.round(num), note });
+    onAdd({ date: selectedDate, amount: Math.round(num), note, type });
     setAmount('');
     setNote('');
     setError('');
     amountRef.current?.focus();
   };
 
+  const dayLabel = isToday ? 'ဒီနေ့' : `${formatDateShort(selectedDate)} (${weekdayName(selectedDate)})`;
+
   return (
     <section className="card add-card" ref={innerRef}>
       <div className="card-head">
         <h2 className="card-title">
-          <Icon name="wallet" size={17} className="title-ico" /> ဝင်ငွေ ထည့်မယ်
+          <Icon name="wallet" size={17} className="title-ico" /> ဝင်ငွေ / ထွက်ငွေ ထည့်မယ်
         </h2>
         <div className="date-pick">
           <Icon name="calendar" size={14} />
@@ -64,9 +75,28 @@ export default function AddEntry({ goal, today, selectedDate, onSelectDate, entr
       </div>
 
       <form className="add-form" onSubmit={submit}>
-        <div className="add-amount">
+        <div className="type-toggle" role="group" aria-label="ငွေအမျိုးအစား">
+          <button
+            type="button"
+            className={!isExpense ? 'active' : ''}
+            aria-pressed={!isExpense}
+            onClick={() => pickType('income')}
+          >
+            <Icon name="plus" size={15} strokeWidth={2.4} /> ဝင်ငွေ
+          </button>
+          <button
+            type="button"
+            className={`exp ${isExpense ? 'active' : ''}`}
+            aria-pressed={isExpense}
+            onClick={() => pickType('expense')}
+          >
+            <Icon name="minus" size={15} strokeWidth={2.4} /> ထွက်ငွေ
+          </button>
+        </div>
+
+        <div className={`add-amount ${isExpense ? 'exp' : ''}`}>
           <div className="add-amount-label">
-            {isToday ? 'ဒီနေ့' : `${formatDateShort(selectedDate)} (${weekdayName(selectedDate)})`} ရှာလို့ရတဲ့ ပမာဏ
+            {dayLabel} {isExpense ? 'သုံးလိုက်တဲ့ ပမာဏ' : 'ရှာလို့ရတဲ့ ပမာဏ'}
           </div>
           <div className="add-amount-row">
             {!c.suffix && <span className="add-amount-unit">{c.symbol}</span>}
@@ -89,12 +119,12 @@ export default function AddEntry({ goal, today, selectedDate, onSelectDate, entr
             className="add-note"
             type="text"
             maxLength={60}
-            placeholder="မှတ်ချက် (မလိုအပ်ပါ)"
+            placeholder={isExpense ? 'ဘာသုံးလဲ (မလိုအပ်ပါ)' : 'မှတ်ချက် (မလိုအပ်ပါ)'}
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
-          <button className="btn-primary btn-add" type="submit">
-            <Icon name="plus" size={18} strokeWidth={2.2} /> ထည့်မယ်
+          <button className={`btn-primary btn-add ${isExpense ? 'exp' : ''}`} type="submit">
+            <Icon name={isExpense ? 'minus' : 'plus'} size={18} strokeWidth={2.2} /> ထည့်မယ်
           </button>
         </div>
         {error && <div className="form-error">{error}</div>}
@@ -103,13 +133,19 @@ export default function AddEntry({ goal, today, selectedDate, onSelectDate, entr
       <div className="entry-list">
         <div className="entry-list-head">
           <span>{isToday ? 'ဒီနေ့ ထည့်ထားသမျှ' : `${formatDateShort(selectedDate)} ထည့်ထားသမျှ`}</span>
-          {dayEntries.length > 0 && <span>စုစုပေါင်း {formatMoney(dayTotal, goal.currency)}</span>}
+          {dayEntries.length > 0 && (
+            <span className="entry-totals">
+              {dayExpense > 0
+                ? `ဝင် ${formatMoney(dayIncome, goal.currency)} · ထွက် −${formatMoney(dayExpense, goal.currency)} · အသားတင် ${formatMoney(dayNet, goal.currency)}`
+                : `စုစုပေါင်း ${formatMoney(dayIncome, goal.currency)}`}
+            </span>
+          )}
         </div>
         <EntryList
           entries={dayEntries}
           currency={goal.currency}
           onRemove={onRemove}
-          emptyText={isToday ? 'ဒီနေ့အတွက် ဝင်ငွေ မထည့်ရသေးပါ' : 'ဒီရက်အတွက် ဝင်ငွေ မထည့်ထားပါ'}
+          emptyText={isToday ? 'ဒီနေ့အတွက် ဝင်ငွေ/ထွက်ငွေ မထည့်ရသေးပါ' : 'ဒီရက်အတွက် ဝင်ငွေ/ထွက်ငွေ မထည့်ထားပါ'}
         />
       </div>
     </section>

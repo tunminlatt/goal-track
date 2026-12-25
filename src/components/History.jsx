@@ -25,7 +25,15 @@ export default function History({ ledger, goal, entries, onPickDate, onRemove })
       <div className="hist-summary">
         <div className="hist-stat">
           <div className="lbl">စုစုပေါင်း ရှာပြီး</div>
-          <div className="v">{formatMoney(stats.total, goal.currency)}</div>
+          <div className="v">{formatMoney(stats.income, goal.currency)}</div>
+        </div>
+        <div className="hist-stat">
+          <div className="lbl">စုစုပေါင်း သုံးပြီး</div>
+          <div className="v">{formatMoney(stats.expense, goal.currency)}</div>
+        </div>
+        <div className="hist-stat">
+          <div className="lbl">စုစုပေါင်း အသားတင်</div>
+          <div className="v">{formatMoney(stats.net, goal.currency)}</div>
         </div>
         <div className="hist-stat">
           <div className="lbl">ပျမ်းမျှ / ရက်</div>
@@ -56,7 +64,8 @@ export default function History({ ledger, goal, entries, onPickDate, onRemove })
                       {formatDateShort(d.date)} · {weekdayShort(d.date)}
                     </span>
                     <span className="hist-sub">
-                      ရှာပြီး {formatNum(d.earned)} / {formatNum(d.required)}
+                      ရှာပြီး {formatNum(d.income)}
+                      {d.expense > 0.5 ? ` · သုံးပြီး ${formatNum(d.expense)}` : ` / ${formatNum(d.required)}`}
                     </span>
                   </span>
                   <span className={`hist-pill ${d.met ? 'ok' : 'miss'}`}>
@@ -84,10 +93,10 @@ export default function History({ ledger, goal, entries, onPickDate, onRemove })
                       entries={entriesOn(d.date)}
                       currency={goal.currency}
                       onRemove={onRemove}
-                      emptyText="ဒီရက်အတွက် ဝင်ငွေ မထည့်ထားပါ"
+                      emptyText="ဒီရက်အတွက် ဝင်ငွေ/ထွက်ငွေ မထည့်ထားပါ"
                     />
                     <button type="button" className="btn-ghost" onClick={() => onPickDate(d.date)}>
-                      <Icon name="plus" size={13} strokeWidth={2.2} /> ဒီရက်အတွက် ဝင်ငွေထည့်မယ်
+                      <Icon name="plus" size={13} strokeWidth={2.2} /> ဒီရက်အတွက် ဝင်ငွေ/ထွက်ငွေ ထည့်မယ်
                     </button>
                   </div>
                 )}

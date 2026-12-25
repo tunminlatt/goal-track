@@ -70,12 +70,16 @@ export default function App() {
     showToast('ပန်းတိုင်သတ်မှတ်ပြီးပါပြီ — ယနေ့မှ စတင်ပါပြီ');
   };
 
-  const handleAdd = ({ date, amount, note }) => {
+  const handleAdd = ({ date, amount, note, type }) => {
+    const exp = type === 'expense';
     setData((d) => ({
       ...d,
-      entries: [...d.entries, { id: uid(), date, amount, note: (note || '').trim(), createdAt: new Date().toISOString() }],
+      entries: [
+        ...d.entries,
+        { id: uid(), date, amount, note: (note || '').trim(), type: exp ? 'expense' : 'income', createdAt: new Date().toISOString() },
+      ],
     }));
-    showToast(`+${formatMoney(amount, goal.currency)} ထည့်ပြီးပါပြီ`);
+    showToast(`${exp ? '−' : '+'}${formatMoney(amount, goal.currency)} ထည့်ပြီးပါပြီ`);
   };
 
   const handleRemove = (id) => {

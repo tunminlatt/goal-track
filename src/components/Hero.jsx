@@ -39,7 +39,7 @@ export default function Hero({ ledger, goal, today }) {
             </>
           ) : (
             <>
-              <span className="ring-pct">{Math.round(Math.min(100, pct))}%</span>
+              <span className="ring-pct">{Math.round(Math.max(0, Math.min(100, pct)))}%</span>
               <span className="ring-sub">ပြည့်မှု</span>
             </>
           )}
@@ -53,6 +53,18 @@ export default function Hero({ ledger, goal, today }) {
       <div className="hero-stats">
         <div className="hero-stat">
           <span className="stat-label">ရှာပြီး</span>
+          <span className="stat-val">{formatMoney(t.income, goal.currency)}</span>
+        </div>
+        <span className="v-divider" />
+        <div className="hero-stat">
+          <span className="stat-label">သုံးပြီး</span>
+          <span className={`stat-val ${t.expense > 0.5 ? 'amber' : ''}`}>{formatMoney(t.expense, goal.currency)}</span>
+        </div>
+      </div>
+
+      <div className="hero-stats">
+        <div className="hero-stat">
+          <span className="stat-label">အသားတင်</span>
           <span className="stat-val">{formatMoney(t.earned, goal.currency)}</span>
         </div>
         <span className="v-divider" />

@@ -54,6 +54,11 @@ export default function PeriodCards({ ledger, goal, today }) {
                   <div className="period-amounts">
                     <b>{formatMoney(st.earned, goal.currency)}</b> / {formatMoney(st.target, goal.currency)}
                   </div>
+                  {st.expense > 0.5 && (
+                    <div className="period-sub">
+                      ရှာပြီး {formatMoney(st.income, goal.currency)} − သုံးပြီး {formatMoney(st.expense, goal.currency)}
+                    </div>
+                  )}
                 </div>
                 <div className={`period-pct ${over ? 'done' : ''}`}>{Math.round(pct)}%</div>
               </div>

@@ -36,7 +36,15 @@ export function computeLedger(goal, entries, today) {
     if (!byDate.has(e.date)) byDate.set(e.date, []);
     byDate.get(e.date).push(e);
   }
-  const sumOn = (date) => (byDate.get(date) || []).reduce((s, e) => s + e.amount, 0);
+  const sumOn = (date) => {
+    let income = 0;
+    let expense = 0;
+    for (const e of byDate.get(date) || []) {
+      if (e.type === 'expense') expense += e.amount;
+      else income += e.amount;
+    }
+    return { income, expense, net: income - expense };
+  };
 
   const days = [];
   let debt = 0;
@@ -44,15 +52,27 @@ export function computeLedger(goal, entries, today) {
   while (cursor <= today) {
     const carriedIn = debt;
     const required = base + carriedIn;
-    const earned = sumOn(cursor);
+    const { income, expense, net: earned } = sumOn(cursor);
     if (cursor === today) {
       const remaining = earned + EPS >= required ? 0 : required - earned;
       const surplus = earned > required ? earned - required : 0;
-      days.push({ date: cursor, carriedIn, required, earned, remaining, surplus, shortfall: 0, met: remaining === 0, isToday: true });
+      days.push({
+        date: cursor,
+        carriedIn,
+        required,
+        income,
+        expense,
+        earned,
+        remaining,
+        surplus,
+        shortfall: 0,
+        met: remaining === 0,
+        isToday: true,
+      });
     } else {
       // မပြည့်ခဲ့တဲ့ လိုနေမှုကို နောက်ရက်ရဲ့ လိုအပ်ချက်ထဲ ကူးထည့်တွက်တယ်
       const shortfall = required - earned > EPS ? required - earned : 0;
-      days.push({ date: cursor, carriedIn, required, earned, shortfall, met: shortfall === 0, isToday: false });
+      days.push({ date: cursor, carriedIn, required, income, expense, earned, shortfall, met: shortfall === 0, isToday: false });
       debt = shortfall;
     }
     cursor = addDays(cursor, 1);
@@ -88,15 +108,27 @@ export function periodProgress(ledger, goal, today, period) {
   const dayCount = Math.max(0, diffDays(effStart, pEnd) + 1);
   const target = ledger.base * dayCount + carriedIn;
   let earned = 0;
+  let income = 0;
+  let expense = 0;
   for (const d of ledger.days) {
-    if (d.date >= effStart && d.date <= today) earned += d.earned;
+    if (d.date >= effStart && d.date <= today) {
+      earned += d.earned;
+      income += d.income;
+      expense += d.expense;
+    }
   }
   const pct = target > 0 ? (earned / target) * 100 : 0;
-  return { period, start: effStart, end: pEnd, target, earned, carriedIn, dayCount, pct };
+  return { period, start: effStart, end: pEnd, target, earned, income, expense, carriedIn, dayCount, pct };
 }
 
 export function overallStats(ledger) {
-  const total = ledger.days.reduce((s, d) => s + d.earned, 0);
+  let income = 0;
+  let expense = 0;
+  for (const d of ledger.days) {
+    income += d.income;
+    expense += d.expense;
+  }
+  const net = income - expense;
   const count = ledger.days.length;
-  return { total, days: count, avg: count ? total / count : 0 };
+  return { income, expense, net, total: net, days: count, avg: count ? net / count : 0 };
 }

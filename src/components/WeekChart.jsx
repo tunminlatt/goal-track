@@ -41,14 +41,18 @@ export default function WeekChart({ ledger, goal, today, onPickDate }) {
               </div>
             );
           }
-          const pct = row.required > 0 ? Math.min(100, (row.earned / row.required) * 100) : 0;
+          const pct = row.required > 0 ? Math.min(100, Math.max(0, (row.earned / row.required) * 100)) : 0;
+          const tip =
+            row.expense > 0.5
+              ? `${formatDateShort(col.date)} · ရှာပြီး ${formatMoney(row.income, goal.currency)} · သုံးပြီး ${formatMoney(row.expense, goal.currency)} · အသားတင် ${formatMoney(row.earned, goal.currency)} / ${formatMoney(row.required, goal.currency)}`
+              : `${formatDateShort(col.date)} · ${formatMoney(row.earned, goal.currency)} / ${formatMoney(row.required, goal.currency)}`;
           return (
             <button
               type="button"
               key={col.date}
               className={`chart-col ${row.met ? 'ok' : 'miss'} ${col.isToday ? 'is-today' : ''}`}
               onClick={() => onPickDate(col.date)}
-              title={`${formatDateShort(col.date)} · ${formatMoney(row.earned, goal.currency)} / ${formatMoney(row.required, goal.currency)}`}
+              title={tip}
             >
               <span className="chart-val">{row.earned > 0 ? formatCompact(row.earned) : ''}</span>
               <span className="chart-track">
@@ -61,7 +65,7 @@ export default function WeekChart({ ledger, goal, today, onPickDate }) {
         })}
       </div>
 
-      <div className="chart-hint">ဘားအမြင့်က ထိုရက်ရဲ့ လိုအပ်ချက်နဲ့ နှိုင်းယှဉ်ပြထားတာပါ · ရက်ကိုနှိပ်ပြီး ဝင်ငွေထည့်နိုင်တယ်</div>
+      <div className="chart-hint">ဘားအမြင့်က ထိုရက်ရဲ့ အသားတင်ငွေကို လိုအပ်ချက်နဲ့ နှိုင်းယှဉ်ပြထားတာပါ · ရက်ကိုနှိပ်ပြီး ဝင်ငွေ/ထွက်ငွေ ထည့်နိုင်တယ်</div>
     </section>
   );
 }
