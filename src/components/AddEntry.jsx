@@ -4,12 +4,43 @@ import { currencyOf, formatMoney } from '../lib/format';
 import { Icon } from './ui';
 import EntryList from './EntryList';
 
+const TYPES = [
+  { id: 'income', label: 'Profit', cls: '' },
+  { id: 'expense', label: 'Loss', cls: 'exp' },
+  { id: 'withdraw', label: 'Withdraw', cls: 'wd' },
+  { id: 'deposit', label: 'Deposit', cls: 'dep' },
+];
+
+const TYPE_CLASS = { income: '', expense: 'exp', withdraw: 'wd', deposit: 'dep' };
+
+const AMOUNT_LABEL = {
+  income: 'profit',
+  expense: 'loss',
+  withdraw: 'withdrawal',
+  deposit: 'deposit',
+};
+
+const NOTE_PLACEHOLDER = {
+  income: 'Note (optional)',
+  expense: 'What happened? (optional)',
+  withdraw: 'Why withdraw? (optional)',
+  deposit: 'Source of funds? (optional)',
+};
+
+const ERROR_TEXT = {
+  income: 'Enter the profit amount first',
+  expense: 'Enter the loss amount first',
+  withdraw: 'Enter the withdrawal amount first',
+  deposit: 'Enter the deposit amount first',
+};
+
 export default function AddEntry({
   plan,
   today,
   selectedDate,
   onSelectDate,
   entries,
+  ledger,
   skippedDates = [],
   onAdd,
   onRemove,
@@ -22,16 +53,39 @@ export default function AddEntry({
   const [error, setError] = useState('');
   const amountRef = useRef(null);
   const c = currencyOf(plan.currency);
-  const isExpense = type === 'expense';
+  const typeCls = TYPE_CLASS[type] || '';
+  const isTrade = type === 'income' || type === 'expense';
+  const isWithdraw = type === 'withdraw';
+  const isDeposit = type === 'deposit';
 
   const isToday = selectedDate === today;
   const isSkipped = skippedDates.includes(selectedDate);
+  const dayRow = ledger ? ledger.days.find((d) => d.date === selectedDate) : null;
   const dayEntries = entries
     .filter((e) => e.date === selectedDate)
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-  const dayIncome = dayEntries.filter((e) => e.type !== 'expense').reduce((s, e) => s + e.amount, 0);
-  const dayExpense = dayEntries.filter((e) => e.type === 'expense').reduce((s, e) => s + e.amount, 0);
+  const sumOf = (t) => dayEntries.filter((e) => e.type === t).reduce((s, e) => s + e.amount, 0);
+  const dayIncome = sumOf('income');
+  const dayExpense = sumOf('expense');
+  const dayWithdrawn = sumOf('withdraw');
+  const dayDeposited = sumOf('deposit');
   const dayNet = dayIncome - dayExpense;
+
+  const totalParts = [];
+  if (dayIncome > 0.5) totalParts.push(`Profit ${formatMoney(dayIncome, plan.currency)}`);
+  if (dayExpense > 0.5) totalParts.push(`Loss −${formatMoney(dayExpense, plan.currency)}`);
+  if (dayIncome > 0.5 || dayExpense > 0.5) totalParts.push(`Net ${formatMoney(dayNet, plan.currency)}`);
+  if (dayWithdrawn > 0.5) totalParts.push(`Withdrew ${formatMoney(dayWithdrawn, plan.currency)}`);
+  if (dayDeposited > 0.5) totalParts.push(`Deposited ${formatMoney(dayDeposited, plan.currency)}`);
+
+  const balance = dayRow ? dayRow.capitalAfter : 0;
+  const available = ledger ? Math.max(0, ledger.withdrawn - ledger.deposited) : 0;
+  const zeroCapital = isToday && dayRow && dayRow.capitalAfter <= 0 && !isSkipped;
+  const wipeTitle = dayRow?.wiped
+    ? 'Capital wiped out'
+    : dayRow?.capitalBefore > 0
+      ? 'Capital fully withdrawn'
+      : 'No trading capital';
 
   const changeDate = (value) => {
     if (!value) return;
@@ -45,11 +99,30 @@ export default function AddEntry({
     if (error) setError('');
   };
 
+  const fillAmount = (value) => {
+    setAmount(String(Math.round(value)));
+    if (error) setError('');
+    amountRef.current?.focus();
+  };
+
+  const quickRedeposit = () => {
+    pickType('deposit');
+    fillAmount(available);
+  };
+
+  const quickFill = isWithdraw
+    ? balance > 0.5 && { label: 'All capital', value: balance }
+    : type === 'expense'
+      ? balance > 0.5 && { label: 'All in', value: balance }
+      : isDeposit && available > 0.5
+        ? { label: 'Re-deposit withdrawn', value: available }
+        : null;
+
   const submit = (e) => {
     e.preventDefault();
     const num = Number(amount);
     if (!Number.isFinite(num) || num <= 0) {
-      setError(isExpense ? 'Enter the loss amount first' : 'Enter the profit amount first');
+      setError(ERROR_TEXT[type] || ERROR_TEXT.income);
       amountRef.current?.focus();
       return;
     }
@@ -66,7 +139,7 @@ export default function AddEntry({
     <section className="card add-card" ref={innerRef}>
       <div className="card-head">
         <h2 className="card-title">
-          <Icon name="wallet" size={17} className="title-ico" /> Log a trade result
+          <Icon name="wallet" size={17} className="title-ico" /> Log a trade or transfer
         </h2>
         <div className="date-pick">
           <Icon name="calendar" size={14} />
@@ -105,29 +178,74 @@ export default function AddEntry({
         </div>
       ) : (
         <>
+          {zeroCapital && (
+            <div className="skip-note wipe-note">
+              <span className="skip-ico wipe-ico">
+                <Icon name="restart" size={16} strokeWidth={2} />
+              </span>
+              <div className="skip-info">
+                <div className="skip-title">{wipeTitle}</div>
+                <div className="skip-desc">
+                  Trading capital is 0 — add a deposit to restart compounding.
+                  {available > 0.5
+                    ? ` ${formatMoney(available, plan.currency)} withdrawn is available to re-deposit.`
+                    : ' Withdraw profit along the way to build a reserve for restarts.'}
+                </div>
+              </div>
+              {available > 0.5 && (
+                <button type="button" className="btn-secondary btn-sm" onClick={quickRedeposit}>
+                  Re-deposit
+                </button>
+              )}
+            </div>
+          )}
+
           <form className="add-form" onSubmit={submit}>
-            <div className="type-toggle" role="group" aria-label="Result type">
-              <button
-                type="button"
-                className={!isExpense ? 'active' : ''}
-                aria-pressed={!isExpense}
-                onClick={() => pickType('income')}
-              >
-                <Icon name="plus" size={15} strokeWidth={2.4} /> Profit
-              </button>
-              <button
-                type="button"
-                className={`exp ${isExpense ? 'active' : ''}`}
-                aria-pressed={isExpense}
-                onClick={() => pickType('expense')}
-              >
-                <Icon name="minus" size={15} strokeWidth={2.4} /> Loss
-              </button>
+            <div className="type-toggle four" role="group" aria-label="Entry type">
+              {TYPES.map((t) => (
+                <button
+                  type="button"
+                  key={t.id}
+                  className={`${t.cls} ${type === t.id ? 'active' : ''}`}
+                  aria-pressed={type === t.id}
+                  onClick={() => pickType(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
 
-            <div className={`add-amount ${isExpense ? 'exp' : ''}`}>
+            {dayRow &&
+              (isTrade ? (
+                <div className="hour-line">
+                  <span className="hour-badge">Hour {dayRow.hoursLogged + 1}</span>
+                  <span className="hour-text">
+                    Target <b>{formatMoney(dayRow.hourly, plan.currency)}</b> · goal capital{' '}
+                    <b>{formatMoney(dayRow.hourlyGoal, plan.currency)}</b>
+                  </span>
+                </div>
+              ) : (
+                <div className="hour-line">
+                  <span className={`hour-badge ${typeCls}`}>{isWithdraw ? 'Withdrawal' : 'Deposit'}</span>
+                  <span className="hour-text">
+                    {isWithdraw ? 'Moves money out of trading capital' : 'Adds money into trading capital'} — doesn't use
+                    an hour
+                  </span>
+                </div>
+              ))}
+
+            {quickFill && (
+              <div className="quick-fills">
+                <button type="button" className={`quick-chip ${typeCls}`} onClick={() => fillAmount(quickFill.value)}>
+                  <Icon name={isDeposit ? 'arrowDown' : isWithdraw ? 'arrowUp' : 'minus'} size={12} strokeWidth={2.4} />
+                  {quickFill.label} · {formatMoney(quickFill.value, plan.currency)}
+                </button>
+              </div>
+            )}
+
+            <div className={`add-amount ${typeCls}`}>
               <div className="add-amount-label">
-                {dayLabel} {isExpense ? 'loss / withdrawal' : 'profit'}
+                {dayLabel} {AMOUNT_LABEL[type] || AMOUNT_LABEL.income}
               </div>
               <div className="add-amount-row">
                 {!c.suffix && <span className="add-amount-unit">{c.symbol}</span>}
@@ -150,12 +268,12 @@ export default function AddEntry({
                 className="add-note"
                 type="text"
                 maxLength={60}
-                placeholder={isExpense ? 'What happened? (optional)' : 'Note (optional)'}
+                placeholder={NOTE_PLACEHOLDER[type] || NOTE_PLACEHOLDER.income}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
-              <button className={`btn-primary btn-add ${isExpense ? 'exp' : ''}`} type="submit">
-                <Icon name={isExpense ? 'minus' : 'plus'} size={18} strokeWidth={2.2} /> Add
+              <button className={`btn-primary btn-add ${typeCls}`} type="submit">
+                <Icon name={isWithdraw ? 'arrowUp' : isDeposit ? 'arrowDown' : type === 'expense' ? 'minus' : 'plus'} size={18} strokeWidth={2.2} /> Add
               </button>
             </div>
             {error && <div className="form-error">{error}</div>}
@@ -168,13 +286,7 @@ export default function AddEntry({
           <div className="entry-list">
             <div className="entry-list-head">
               <span>{isToday ? "Today's entries" : `Entries for ${formatDateShort(selectedDate)}`}</span>
-              {dayEntries.length > 0 && (
-                <span className="entry-totals">
-                  {dayExpense > 0
-                    ? `Profit ${formatMoney(dayIncome, plan.currency)} · Loss −${formatMoney(dayExpense, plan.currency)} · Net ${formatMoney(dayNet, plan.currency)}`
-                    : `Total ${formatMoney(dayIncome, plan.currency)}`}
-                </span>
-              )}
+              {totalParts.length > 0 && <span className="entry-totals">{totalParts.join(' · ')}</span>}
             </div>
             <EntryList
               entries={dayEntries}

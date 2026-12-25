@@ -7,6 +7,7 @@ import { BrandMark, Icon } from './components/ui';
 import Onboarding from './components/Onboarding';
 import Hero from './components/Hero';
 import AddEntry from './components/AddEntry';
+import Cashflow from './components/Cashflow';
 import Projection from './components/Projection';
 import PeriodCards from './components/PeriodCards';
 import WeekChart from './components/WeekChart';
@@ -78,15 +79,22 @@ export default function App() {
   };
 
   const handleAdd = ({ date, amount, note, type }) => {
-    const exp = type === 'expense';
+    const valid = ['income', 'expense', 'withdraw', 'deposit'].includes(type) ? type : 'income';
     setData((d) => ({
       ...d,
       entries: [
         ...d.entries,
-        { id: uid(), date, amount, note: (note || '').trim(), type: exp ? 'expense' : 'income', createdAt: new Date().toISOString() },
+        { id: uid(), date, amount, note: (note || '').trim(), type: valid, createdAt: new Date().toISOString() },
       ],
     }));
-    showToast(`${exp ? '−' : '+'}${formatMoney(amount, plan.currency)} added`);
+    const money = formatMoney(amount, plan.currency);
+    const msg =
+      valid === 'withdraw'
+        ? `${money} withdrawn`
+        : valid === 'deposit'
+          ? `${money} deposited`
+          : `${valid === 'expense' ? '−' : '+'}${money} added`;
+    showToast(msg);
   };
 
   const handleRemove = (id) => {
@@ -144,11 +152,13 @@ export default function App() {
           selectedDate={selectedDate}
           onSelectDate={setSelectedDate}
           entries={entries}
+          ledger={ledger}
           skippedDates={skips}
           onAdd={handleAdd}
           onRemove={handleRemove}
           onToggleSkip={handleToggleSkip}
         />
+        <Cashflow ledger={ledger} plan={plan} />
         <Projection ledger={ledger} plan={plan} today={today} />
         <PeriodCards ledger={ledger} plan={plan} today={today} />
         <WeekChart ledger={ledger} plan={plan} today={today} onPickDate={handlePickDate} />

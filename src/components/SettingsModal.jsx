@@ -29,7 +29,7 @@ export default function SettingsModal({ plan, today, onClose, onSave, onRestart 
   const capitalNum = Number(capital);
   const rateNum = Number(rate);
   const hoursNum = Number(hours);
-  const valid = capitalNum > 0 && rateNum > 0 && rateNum <= 100 && hoursNum >= 1 && hoursNum <= 24;
+  const valid = capitalNum > 0 && rateNum > 1 && rateNum <= 1000 && hoursNum >= 1 && hoursNum <= 24;
   const next = { capital: capitalNum, hourlyRate: rateNum, hoursPerDay: hoursNum, currency };
   const targets = projectionFrom(capitalNum, next);
 
@@ -72,16 +72,17 @@ export default function SettingsModal({ plan, today, onClose, onSave, onRestart 
 
           <div className="field-row">
             <div className="field">
-              <label htmlFor="set-rate">Hourly return</label>
+              <label htmlFor="set-rate">Hourly growth</label>
               <div className="text-field">
                 <input
                   id="set-rate"
                   inputMode="decimal"
                   autoComplete="off"
                   value={rate}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) => setRate(cleanDec(e.target.value, 3, 2))}
                 />
-                <span className="affix">%/hr</span>
+                <span className="affix">×</span>
               </div>
             </div>
             <div className="field">
@@ -102,7 +103,7 @@ export default function SettingsModal({ plan, today, onClose, onSave, onRestart 
           {valid && (
             <div className="ob-preview">
               <div className="ob-preview-title">
-                <Icon name="trend" size={14} /> {formatMoney(capitalNum, currency)} at {formatRate(rateNum)}%/hr ·{' '}
+                <Icon name="trend" size={14} /> {formatMoney(capitalNum, currency)} × {formatRate(rateNum)} per hour ·{' '}
                 {hoursNum} hrs/day
               </div>
               <TargetGrid targets={targets} currency={currency} />

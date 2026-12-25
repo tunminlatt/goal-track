@@ -46,22 +46,30 @@ export default function WeekChart({ ledger, plan, today, onPickDate }) {
             );
           }
           const pct = row.target > 0 ? Math.min(100, Math.max(0, (row.earned / row.target) * 100)) : 0;
-          const tip = row.skipped
-            ? `${formatDateShort(col.date)} · Skipped — capital carried over`
-            : row.expense > 0.5
-              ? `${formatDateShort(col.date)} · Profit ${formatMoney(row.income, plan.currency)} · Loss ${formatMoney(row.expense, plan.currency)} · Net ${formatMoney(row.earned, plan.currency)} / ${formatMoney(row.target, plan.currency)}`
-              : `${formatDateShort(col.date)} · ${formatMoney(row.earned, plan.currency)} / ${formatMoney(row.target, plan.currency)}`;
+          const neutral = row.skipped || row.idle || row.funded;
+          let tip;
+          if (row.skipped) {
+            tip = `${formatDateShort(col.date)} · Skipped — capital carried over`;
+          } else if (row.idle) {
+            tip = `${formatDateShort(col.date)} · No capital — deposit to restart`;
+          } else if (row.funded) {
+            tip = `${formatDateShort(col.date)} · Deposited ${formatMoney(row.deposited, plan.currency)} — trading restarts`;
+          } else if (row.expense > 0.5) {
+            tip = `${formatDateShort(col.date)} · Profit ${formatMoney(row.income, plan.currency)} · Loss ${formatMoney(row.expense, plan.currency)} · Net ${formatMoney(row.earned, plan.currency)} / ${formatMoney(row.target, plan.currency)}${row.wiped ? ' · Wiped out' : ''}`;
+          } else {
+            tip = `${formatDateShort(col.date)} · ${formatMoney(row.earned, plan.currency)} / ${formatMoney(row.target, plan.currency)}`;
+          }
           return (
             <button
               type="button"
               key={col.date}
-              className={`chart-col ${row.skipped ? 'skip' : row.met ? 'ok' : 'miss'} ${col.isToday ? 'is-today' : ''}`}
+              className={`chart-col ${neutral ? 'skip' : row.met ? 'ok' : 'miss'} ${col.isToday ? 'is-today' : ''}`}
               onClick={() => onPickDate(col.date)}
               title={tip}
             >
-              <span className="chart-val">{!row.skipped && row.earned > 0 ? formatCompact(row.earned) : ''}</span>
+              <span className="chart-val">{!neutral && row.earned > 0 ? formatCompact(row.earned) : ''}</span>
               <span className="chart-track">
-                {!row.skipped && (
+                {!neutral && (
                   <span className={`chart-fill ${row.met ? 'ok' : 'miss'}`} style={{ height: `${pct}%` }} />
                 )}
               </span>

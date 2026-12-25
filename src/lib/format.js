@@ -28,6 +28,7 @@ const trimZeros = (v, digits) =>
   v.toFixed(digits).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 
 export function formatCompact(n) {
+  if (!Number.isFinite(n)) return n > 0 ? '∞' : n < 0 ? '-∞' : '0';
   const abs = Math.abs(n);
   const sign = n < 0 ? '-' : '';
   if (abs >= 1e18) return `${sign}${abs.toExponential(1).replace('e+', 'e')}`;

@@ -63,6 +63,16 @@ const ICONS = {
       <path d="M19 5v14" />
     </>
   ),
+  arrowUp: <path d="M12 19V5M6 11l6-6 6 6" />,
+  arrowDown: <path d="M12 5v14M6 13l6 6 6-6" />,
+  swap: (
+    <>
+      <path d="M7 4 3 8l4 4" />
+      <path d="M3 8h14" />
+      <path d="m17 20 4-4-4-4" />
+      <path d="M21 16H7" />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 20, strokeWidth = 1.8, className, style }) {

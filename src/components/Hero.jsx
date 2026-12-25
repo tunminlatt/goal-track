@@ -10,7 +10,7 @@ export default function Hero({ ledger, plan, today }) {
   const c = currencyOf(plan.currency);
 
   if (t.skipped) {
-    const nextTarget = ((t.capitalAfter * ledger.rate) / 100) * ledger.hours;
+    const nextHourTarget = t.capitalAfter * (ledger.mult - 1);
     return (
       <section className="hero hero-skip">
         <div className="hero-date">
@@ -26,7 +26,7 @@ export default function Hero({ ledger, plan, today }) {
             </div>
             <div className="hero-chips">
               <span className="hero-chip">Capital {formatMoney(t.capital, plan.currency)}</span>
-              <span className="hero-chip">Next target {formatMoney(nextTarget, plan.currency)}</span>
+              <span className="hero-chip">Next hour {formatMoney(nextHourTarget, plan.currency)}</span>
             </div>
           </div>
           <ProgressRing pct={0}>
@@ -40,13 +40,70 @@ export default function Hero({ ledger, plan, today }) {
         <div className="hero-note">
           <Icon name="info" size={13} />
           <span>
-            No target today — your capital carries over to the next trading day. Target then:{' '}
-            {formatMoney(nextTarget, plan.currency)}
+            No target today — your capital carries over to the next trading day. Hour 1 target then:{' '}
+            {formatMoney(nextHourTarget, plan.currency)}
           </span>
         </div>
       </section>
     );
   }
+
+  if (t.capitalAfter <= 0) {
+    const available = Math.max(0, ledger.withdrawn - ledger.deposited);
+    const title = t.wiped
+      ? 'Capital wiped out'
+      : t.capitalBefore > 0
+        ? 'Capital fully withdrawn'
+        : 'No trading capital';
+    return (
+      <section className="hero hero-wipe">
+        <div className="hero-date">
+          <span className="dot" />
+          <span>Today · {weekdayName(today)}, {formatDateLong(today)}</span>
+        </div>
+
+        <div className="hero-main">
+          <div className="hero-info">
+            <div className="hero-label">{title}</div>
+            <div className="hero-amount">
+              {!c.suffix && <span className="hero-amount-unit pre">{c.symbol}</span>}
+              <span className="hero-amount-num">0</span>
+              {c.suffix && <span className="hero-amount-unit">{c.symbol}</span>}
+            </div>
+            <div className="hero-chips">
+              <span className="hero-chip">Withdrawn {formatMoney(ledger.withdrawn, plan.currency)}</span>
+              <span className="hero-chip">Re-deposited {formatMoney(ledger.deposited, plan.currency)}</span>
+            </div>
+          </div>
+          <ProgressRing pct={0}>
+            <span className="ring-skip ring-wipe">
+              <Icon name="restart" size={22} strokeWidth={2.2} />
+            </span>
+            <span className="ring-sub">0 left</span>
+          </ProgressRing>
+        </div>
+
+        <div className="hero-note">
+          <Icon name="info" size={13} />
+          <span>
+            {available > 0.5
+              ? `Re-deposit to restart — ${formatMoney(available, plan.currency)} from withdrawals is ready. Hour 1 target then: ${formatMoney(available * (ledger.mult - 1), plan.currency)}.`
+              : 'Add a deposit to restart trading — the next hour target grows from your new capital.'}
+          </span>
+        </div>
+      </section>
+    );
+  }
+
+  const hourNo = t.hoursLogged + 1;
+  const withinPlan = hourNo <= ledger.hours;
+  const label = met
+    ? 'Daily target hit'
+    : withinPlan
+      ? `Hour ${hourNo} of ${ledger.hours} target`
+      : 'Extra hour target';
+  const amount = met ? t.target : t.hourly;
+  const nextHourTarget = t.hourlyGoal * (ledger.mult - 1);
 
   return (
     <section className={`hero ${met ? 'hero-done' : ''}`}>
@@ -57,15 +114,16 @@ export default function Hero({ ledger, plan, today }) {
 
       <div className="hero-main">
         <div className="hero-info">
-          <div className="hero-label">{met ? 'Daily target hit' : "Today's target"}</div>
+          <div className="hero-label">{label}</div>
           <div className="hero-amount">
             {!c.suffix && <span className="hero-amount-unit pre">{c.symbol}</span>}
-            <span className="hero-amount-num">{formatNum(t.target)}</span>
+            <span className="hero-amount-num">{formatNum(amount)}</span>
             {c.suffix && <span className="hero-amount-unit">{c.symbol}</span>}
           </div>
           <div className="hero-chips">
-            <span className="hero-chip">Capital {formatMoney(t.capital, plan.currency)}</span>
-            <span className="hero-chip">Hourly {formatMoney(t.hourly, plan.currency)}</span>
+            <span className="hero-chip">Capital {formatMoney(t.capitalAfter, plan.currency)}</span>
+            <span className="hero-chip">Goal {formatMoney(t.hourlyGoal, plan.currency)}</span>
+            <span className="hero-chip">Daily {formatMoney(t.target, plan.currency)}</span>
           </div>
         </div>
         <ProgressRing pct={pct}>
@@ -124,6 +182,14 @@ export default function Hero({ ledger, plan, today }) {
         <div className="hero-note">
           <Icon name="check" size={13} strokeWidth={2.4} />
           <span>Hit — tomorrow you trade with {formatMoney(t.capitalAfter, plan.currency)}</span>
+        </div>
+      ) : t.remainingHours > 0 ? (
+        <div className="hero-note">
+          <Icon name="info" size={13} />
+          <span>
+            Hit this hour → next hour trades with {formatMoney(t.hourlyGoal, plan.currency)} · target{' '}
+            {formatMoney(nextHourTarget, plan.currency)}
+          </span>
         </div>
       ) : (
         <div className="hero-note">

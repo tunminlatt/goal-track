@@ -26,9 +26,9 @@ export default function PeriodCards({ ledger, plan, today }) {
           <div className="period-head">
             <div>
               <div className="period-title">
-                Hourly target{' '}
+                {t.skipped ? 'Next hour target' : `Hour ${t.hoursLogged + 1} target`}{' '}
                 <span className="period-range">
-                  Capital {formatMoney(t.capital, plan.currency)} × {formatRate(ledger.rate)}%
+                  Capital {formatMoney(t.capitalAfter, plan.currency)} × {formatRate(ledger.mult)}×
                 </span>
               </div>
             </div>

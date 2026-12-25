@@ -10,27 +10,27 @@ export const DEFAULT_PLAN = {
 };
 
 export function planRates(plan) {
-  const rate = Number(plan.hourlyRate) || 0;
+  const mult = Math.max(1, Number(plan.hourlyRate) || 0);
   const hours = Number(plan.hoursPerDay) || 8;
-  return { rate, hours, g: 1 + (rate * hours) / 100, dailyRatePct: rate * hours };
+  const g = Math.pow(mult, hours);
+  return { mult, hours, g, dailyRatePct: (g - 1) * 100 };
 }
 
 export function projectionFrom(capital, plan) {
   const c = Number(capital) || 0;
-  const { rate, hours, g, dailyRatePct } = planRates(plan);
-  const hourly = (c * rate) / 100;
+  const { mult, hours, g, dailyRatePct } = planRates(plan);
   return {
-    hourly,
-    daily: hourly * hours,
-    week: c * Math.pow(g, 7),
-    month: c * Math.pow(g, 30),
-    year: c * Math.pow(g, 365),
+    hourly: c * (mult - 1),
+    daily: c * (g - 1),
+    week: c * Math.pow(mult, hours * 7),
+    month: c * Math.pow(mult, hours * 30),
+    year: c * Math.pow(mult, hours * 365),
     dailyRatePct,
   };
 }
 
 export function computeLedger(plan, entries, today, skips = []) {
-  const { rate, hours, g, dailyRatePct } = planRates(plan);
+  const { mult, hours, g, dailyRatePct } = planRates(plan);
   const startCapital = Number(plan.capital) || 0;
   const skipSet = new Set(skips);
 
@@ -39,46 +39,102 @@ export function computeLedger(plan, entries, today, skips = []) {
     if (!byDate.has(e.date)) byDate.set(e.date, []);
     byDate.get(e.date).push(e);
   }
-  const sumOn = (date) => {
-    let income = 0;
-    let expense = 0;
-    for (const e of byDate.get(date) || []) {
-      if (e.type === 'expense') expense += Number(e.amount) || 0;
-      else income += Number(e.amount) || 0;
-    }
-    return { income, expense, net: income - expense };
-  };
+  for (const list of byDate.values()) {
+    list.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+  }
 
   const days = [];
   let capital = startCapital;
+  let totalWithdrawn = 0;
+  let totalDeposited = 0;
   let cursor = plan.startDate <= today ? plan.startDate : today;
   while (cursor <= today) {
     const capitalBefore = capital;
-    const hourly = (capitalBefore * rate) / 100;
     const skipped = skipSet.has(cursor);
-    const target = skipped ? 0 : hourly * hours;
-    const { income, expense, net } = skipped ? { income: 0, expense: 0, net: 0 } : sumOn(cursor);
-    const met = net + EPS >= target;
+    const list = skipped ? [] : byDate.get(cursor) || [];
+
+    let income = 0;
+    let expense = 0;
+    let withdrawn = 0;
+    let deposited = 0;
+    let freshBase = 0;
+    const hourRows = [];
+    let running = capitalBefore;
+    list.forEach((e) => {
+      const amt = Number(e.amount) || 0;
+      if (e.type === 'withdraw') {
+        running = Math.max(0, running - amt);
+        withdrawn += amt;
+        return;
+      }
+      if (e.type === 'deposit') {
+        if (running <= 0) freshBase += amt;
+        running += amt;
+        deposited += amt;
+        return;
+      }
+      const isExp = e.type === 'expense';
+      if (isExp) expense += amt;
+      else income += amt;
+      const net = isExp ? -amt : amt;
+      const hourTarget = running * (mult - 1);
+      const hit = net + EPS >= hourTarget;
+      const capitalAfterHour = Math.max(0, running + net);
+      hourRows.push({
+        index: hourRows.length + 1,
+        capitalBefore: running,
+        target: hourTarget,
+        goal: running * mult,
+        net,
+        hit,
+        capitalAfter: capitalAfterHour,
+        entryId: e.id,
+      });
+      running = capitalAfterHour;
+    });
+
+    const net = income - expense;
+    const dayBase = capitalBefore > 0 ? capitalBefore : freshBase;
+    const target = skipped ? 0 : dayBase * (g - 1);
+    const met = target > 0 ? net + EPS >= target : !skipped && net > EPS;
     const remaining = met ? 0 : target - net;
     const surplus = net > target ? net - target : 0;
     const shortfall = met ? 0 : target - net;
-    const capitalAfter = Math.max(0, capitalBefore + net);
-    const growthPct = capitalBefore > 0 ? (net / capitalBefore) * 100 : 0;
+    const capitalAfter = skipped ? capitalBefore : running;
+    const capitalDelta = capitalAfter - capitalBefore;
+    const growthPct = capitalBefore > 0 ? (capitalDelta / capitalBefore) * 100 : 0;
+    const wiped = !skipped && capitalAfter <= 0 && (capitalBefore > 0 || deposited > 0) && net < 0;
+    const idle = !skipped && capitalBefore <= 0 && capitalAfter <= 0 && !wiped;
+    const funded = !skipped && capitalBefore <= 0 && capitalAfter > 0 && net <= EPS;
+    const hoursLogged = hourRows.length;
+    const remainingHours = skipped ? 0 : Math.max(0, hours - hoursLogged);
+    totalWithdrawn += withdrawn;
+    totalDeposited += deposited;
+
     days.push({
       date: cursor,
       skipped,
       capital: capitalBefore,
-      hourly,
+      hourly: capitalAfter * (mult - 1),
+      hourlyGoal: capitalAfter * mult,
       target,
       income,
       expense,
+      withdrawn,
+      deposited,
       earned: net,
       remaining,
       surplus,
       shortfall,
       met,
+      wiped,
+      idle,
+      funded,
       capitalAfter,
       growthPct,
+      hours: hourRows,
+      hoursLogged,
+      remainingHours,
       isToday: cursor === today,
     });
     capital = capitalAfter;
@@ -86,7 +142,7 @@ export function computeLedger(plan, entries, today, skips = []) {
   }
 
   return {
-    rate,
+    mult,
     hours,
     g,
     dailyRatePct,
@@ -94,6 +150,8 @@ export function computeLedger(plan, entries, today, skips = []) {
     days,
     today: days[days.length - 1],
     currentCapital: capital,
+    withdrawn: totalWithdrawn,
+    deposited: totalDeposited,
   };
 }
 
@@ -134,10 +192,14 @@ export function periodProgress(ledger, plan, today, period) {
 export function overallStats(ledger) {
   let income = 0;
   let expense = 0;
+  let withdrawn = 0;
+  let deposited = 0;
   let hitDays = 0;
   for (const d of ledger.days) {
     income += d.income;
     expense += d.expense;
+    withdrawn += d.withdrawn;
+    deposited += d.deposited;
     if (d.met && !d.skipped) hitDays++;
   }
   const net = income - expense;
@@ -146,6 +208,9 @@ export function overallStats(ledger) {
     income,
     expense,
     net,
+    withdrawn,
+    deposited,
+    available: Math.max(0, withdrawn - deposited),
     startCapital: ledger.startCapital,
     capital: ledger.currentCapital,
     growthPct: ledger.startCapital > 0 ? (net / ledger.startCapital) * 100 : 0,
@@ -156,17 +221,30 @@ export function overallStats(ledger) {
 }
 
 export function projectionRunway(ledger, plan, today, count = 7) {
-  const { rate, hours } = planRates(plan);
+  const { mult, hours } = planRates(plan);
   const t = ledger.today;
-  const skippedToday = !!t?.skipped;
-  let capital = t ? (skippedToday ? t.capitalAfter : t.capital) : Number(plan.capital) || 0;
-  let cursor = skippedToday ? addDays(today, 1) : today;
+  let capital = t ? t.capitalAfter : Number(plan.capital) || 0;
+  let cursor = today;
   const rows = [];
-  for (let i = 0; i < count; i++) {
-    const hourly = (capital * rate) / 100;
-    const target = hourly * hours;
-    rows.push({ date: cursor, capital, hourly, target, end: capital + target });
-    capital += target;
+  const pushRow = (date, h) => {
+    const growth = Math.pow(mult, h);
+    const target = capital * (growth - 1);
+    rows.push({ date, capital, target, end: capital * growth });
+    capital *= growth;
+  };
+
+  if (t) {
+    if (t.skipped) {
+      cursor = addDays(today, 1);
+    } else if (t.remainingHours > 0) {
+      pushRow(today, t.remainingHours);
+      cursor = addDays(today, 1);
+    } else {
+      cursor = addDays(today, 1);
+    }
+  }
+  while (rows.length < count) {
+    pushRow(cursor, hours);
     cursor = addDays(cursor, 1);
   }
   return rows;

@@ -19,8 +19,8 @@ export default function Onboarding({ onCreate }) {
   const hoursNum = Number(hours);
   const valid =
     capitalNum > 0 &&
-    rateNum > 0 &&
-    rateNum <= 100 &&
+    rateNum > 1 &&
+    rateNum <= 1000 &&
     hoursNum >= 1 &&
     hoursNum <= 24 &&
     !!startDate &&
@@ -47,8 +47,8 @@ export default function Onboarding({ onCreate }) {
           <span className="hl">Compound.</span>
         </h1>
         <p>
-          Start with your capital and an hourly return target. Log each day's result — everything you earn rolls into
-          tomorrow's capital, so every day's hourly target grows with it.
+          Start with your capital and how much it should grow each hour. Log each hour's result — profit is added to
+          your capital right away, so the next hour's target grows with it.
         </p>
       </header>
 
@@ -76,18 +76,18 @@ export default function Onboarding({ onCreate }) {
 
         <div className="field-row">
           <div className="field">
-            <label htmlFor="ob-rate">Hourly return</label>
+            <label htmlFor="ob-rate">Hourly growth</label>
             <div className="text-field">
               <input
                 id="ob-rate"
                 inputMode="decimal"
                 autoComplete="off"
-                placeholder="0"
+                placeholder="1.3"
                 value={rate}
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => setRate(cleanDec(e.target.value, 3, 2))}
               />
-              <span className="affix">%/hr</span>
+              <span className="affix">×</span>
             </div>
           </div>
           <div className="field">
@@ -105,6 +105,10 @@ export default function Onboarding({ onCreate }) {
           </div>
         </div>
 
+        <p className="field-hint">
+          ×1.3 per hour means +30% every hour, compounded hourly: 100,000 → 130,000 in hour 1 → 169,000 in hour 2 …
+        </p>
+
         <div className="field">
           <label htmlFor="ob-start">Start date</label>
           <div className="text-field">
@@ -121,7 +125,7 @@ export default function Onboarding({ onCreate }) {
         {valid && (
           <div className="ob-preview">
             <div className="ob-preview-title">
-              <Icon name="trend" size={14} /> {formatMoney(capitalNum, currency)} at {formatRate(rateNum)}%/hr ·{' '}
+              <Icon name="trend" size={14} /> {formatMoney(capitalNum, currency)} × {formatRate(rateNum)} per hour ·{' '}
               {hoursNum} hrs/day
             </div>
             <TargetGrid targets={targets} currency={currency} />
@@ -136,15 +140,15 @@ export default function Onboarding({ onCreate }) {
       <div className="ob-steps">
         <div className="step">
           <span className="step-num">1</span>
-          <p>Set capital &amp; hourly return</p>
+          <p>Set capital &amp; hourly growth</p>
         </div>
         <div className="step">
           <span className="step-num">2</span>
-          <p>Log each day's profit or loss</p>
+          <p>Log each hour's profit or loss</p>
         </div>
         <div className="step">
           <span className="step-num">3</span>
-          <p>Profit rolls into tomorrow's capital</p>
+          <p>Every hour's profit grows the next hour's target</p>
         </div>
       </div>
     </div>
