@@ -6,12 +6,41 @@ import { projectionFrom } from '../lib/plan';
 import { Icon } from './ui';
 import TargetGrid from './TargetGrid';
 
-export default function SettingsModal({ plan, today, onClose, onSave, onRestart }) {
+export default function SettingsModal({ plan, today, onClose, onSave, onRestart, onExport, onImport }) {
   const [capital, setCapital] = useState(String(plan.capital));
   const [currency, setCurrency] = useState(plan.currency);
   const [rate, setRate] = useState(String(plan.hourlyRate));
   const [hours, setHours] = useState(String(plan.hoursPerDay));
   const [confirming, setConfirming] = useState(false);
+  const [importFile, setImportFile] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [importMsg, setImportMsg] = useState(null);
+
+  const handleExport = () => {
+    onExport();
+    setImportMsg('Backup downloaded');
+  };
+
+  const handleImportFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportFile(file);
+    setImportMsg(null);
+  };
+
+  const handleImport = async () => {
+    if (!importFile) return;
+    setImporting(true);
+    try {
+      await onImport(importFile);
+      setImportMsg('Backup restored — reload to apply');
+      setImportFile(null);
+    } catch (err) {
+      setImportMsg(err.message || 'Import failed');
+    } finally {
+      setImporting(false);
+    }
+  };
 
   useEffect(() => {
     const onKey = (e) => {
@@ -152,6 +181,32 @@ export default function SettingsModal({ plan, today, onClose, onSave, onRestart 
               </div>
             </div>
           )}
+        </div>
+
+        <div className="backup-zone">
+          <div className="danger-title">Backup &amp; restore</div>
+          <p className="danger-desc">
+            Your data is stored locally in your browser. Export a JSON backup to keep a copy, or import a backup to
+            restore it on this device.
+          </p>
+          <div className="confirm-actions" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn-secondary btn-sm" onClick={handleExport} disabled={importing}>
+              <Icon name="arrowDown" size={14} strokeWidth={2} /> Export backup
+            </button>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+              <input
+                type="file"
+                accept=".json"
+                onChange={handleImportFile}
+                style={{ display: 'none' }}
+              />
+              <button type="button" className="btn-secondary btn-sm" disabled={importing || !onImport}>
+                <Icon name="arrowUp" size={14} strokeWidth={2} /> Import backup
+              </button>
+            </label>
+            {importing && <span style={{ fontSize: 11, color: '#5d6270' }}>{importMsg || 'Importing…'}</span>}
+            {!importing && importMsg && <span style={{ fontSize: 11, color: '#1a9c4b' }}>{importMsg}</span>}
+          </div>
         </div>
       </div>
     </div>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { todayKey } from './lib/dates';
 import { formatMoney } from './lib/format';
 import { computeLedger } from './lib/plan';
-import { loadState, saveState } from './lib/storage';
+import { loadState, saveState, exportState, importState } from './lib/storage';
 import { BrandMark, Icon } from './components/ui';
 import Onboarding from './components/Onboarding';
 import Hero from './components/Hero';
@@ -134,6 +134,27 @@ export default function App() {
     showToast('Restarted from today');
   };
 
+  const handleExport = () => {
+    const ok = exportState();
+    if (ok) showToast('Backup downloaded');
+    else showToast('Nothing to back up yet');
+  };
+
+  const handleImport = async (file) => {
+    try {
+      await importState(file);
+      const reloaded = loadState();
+      setData({
+        plan: reloaded?.plan ?? null,
+        entries: reloaded?.entries ?? [],
+        skips: Array.isArray(reloaded?.skips) ? reloaded.skips : [],
+      });
+      showToast('Backup restored — data reloaded');
+    } catch {
+      showToast('Import failed — invalid backup file');
+    }
+  };
+
   if (!plan) return <Onboarding onCreate={handleCreate} />;
 
   return (
@@ -183,6 +204,8 @@ export default function App() {
           onClose={() => setSettingsOpen(false)}
           onSave={handleSavePlan}
           onRestart={handleRestart}
+          onExport={handleExport}
+          onImport={handleImport}
         />
       )}
 
