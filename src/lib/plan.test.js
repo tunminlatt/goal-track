@@ -8,6 +8,9 @@ import {
   overallStats,
   safeWithdrawAdvice,
   lossCheck,
+  riskSettings,
+  riskPlan,
+  DEFAULT_RISK,
   projectionRunway,
 } from './src/lib/plan';
 import { todayKey, addDays } from './src/lib/dates';
@@ -170,6 +173,84 @@ describe('lossCheck', () => {
     expect(check.capital).toBe(140000);
     expect(check.loss).toBe(140000 * (1.3 - 1));
     expect(check.afterLoss).toBe(140000 - check.loss);
+  });
+});
+
+describe('riskSettings', () => {
+  it('falls back to defaults when fields are missing', () => {
+    expect(riskSettings({})).toEqual(DEFAULT_RISK);
+    expect(riskSettings({ riskPct: 0, stopPct: -1, dailyLossPct: '' })).toEqual(DEFAULT_RISK);
+  });
+
+  it('clamps extreme values into safe ranges', () => {
+    const s = riskSettings({ riskPct: 99, stopPct: 0.01, dailyLossPct: 500 });
+    expect(s.riskPct).toBe(10);
+    expect(s.stopPct).toBe(0.1);
+    expect(s.dailyLossPct).toBe(50);
+  });
+});
+
+describe('riskPlan', () => {
+  const makeLedger = (plan, entries = []) => {
+    const today = todayKey();
+    const p = { ...basePlan, startDate: today, ...plan };
+    return { ledger: computeLedger(p, entries, today, []), plan: p, today };
+  };
+
+  it('sizes the position so a stop-out loses the risk amount', () => {
+    const { ledger, plan } = makeLedger({ riskPct: 1, stopPct: 2, dailyLossPct: 3 });
+    const rk = riskPlan(ledger, plan);
+    expect(rk.riskAmount).toBe(1000);
+    expect(rk.position).toBe(50000);
+    expect(rk.maxLoss).toBe(1000);
+    expect(rk.capped).toBe(false);
+    expect(rk.dailyLimit).toBe(3000);
+    expect(rk.stopOutsLeft).toBe(3);
+    expect(rk.rMultiple).toBeCloseTo(30, 6);
+  });
+
+  it('uses the hourly multiplier to compare the hour target with risk', () => {
+    const { ledger, plan } = makeLedger({ hourlyRate: 1.1, riskPct: 2, stopPct: 5, dailyLossPct: 5 });
+    const rk = riskPlan(ledger, plan);
+    expect(rk.riskAmount).toBe(2000);
+    expect(rk.position).toBeCloseTo(40000, 6);
+    expect(rk.hourTarget).toBeCloseTo(10000, 6);
+    expect(rk.rMultiple).toBeCloseTo(5, 6);
+  });
+
+  it('caps the position at capital when there is no leverage', () => {
+    const { ledger, plan } = makeLedger({ riskPct: 3, stopPct: 1, dailyLossPct: 3 });
+    const rk = riskPlan(ledger, plan);
+    expect(rk.capped).toBe(true);
+    expect(rk.position).toBe(100000);
+    expect(rk.maxLoss).toBe(1000);
+  });
+
+  it('flags a stop-trading day once today’s losses reach the daily limit', () => {
+    const today = todayKey();
+    const loss = (amount) => ({ id: 'e', date: today, amount, note: 'loss', type: 'expense', createdAt: new Date().toISOString() });
+    const partial = makeLedger({ riskPct: 1, stopPct: 2, dailyLossPct: 3 }, [loss(2500)]);
+    const rk1 = riskPlan(partial.ledger, partial.plan);
+    expect(rk1.todayLoss).toBe(2500);
+    expect(rk1.dailyRemaining).toBe(500);
+    expect(rk1.stoppedToday).toBe(false);
+    expect(rk1.stopOutsLeft).toBe(0);
+
+    const full = makeLedger({ riskPct: 1, stopPct: 2, dailyLossPct: 3 }, [loss(3000)]);
+    const rk2 = riskPlan(full.ledger, full.plan);
+    expect(rk2.stoppedToday).toBe(true);
+    expect(rk2.dailyRemaining).toBe(0);
+  });
+
+  it('handles a wiped-out account with no capital', () => {
+    const today = todayKey();
+    const entries = [{ id: 'e', date: today, amount: 100000, note: 'wipe', type: 'expense', createdAt: new Date().toISOString() }];
+    const { ledger, plan } = makeLedger({ riskPct: 1, stopPct: 2, dailyLossPct: 3 }, entries);
+    const rk = riskPlan(ledger, plan);
+    expect(rk.hasCapital).toBe(false);
+    expect(rk.position).toBe(0);
+    expect(rk.maxLoss).toBe(0);
+    expect(rk.rMultiple).toBe(0);
   });
 });
 

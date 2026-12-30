@@ -274,6 +274,69 @@ export function lossCheck(ledger, plan) {
   };
 }
 
+export const DEFAULT_RISK = { riskPct: 1, stopPct: 2, dailyLossPct: 3 };
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+export function riskSettings(plan) {
+  const p = plan || {};
+  const pick = (v, fallback) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+  };
+  return {
+    riskPct: clamp(pick(p.riskPct, DEFAULT_RISK.riskPct), 0.1, 10),
+    stopPct: clamp(pick(p.stopPct, DEFAULT_RISK.stopPct), 0.1, 50),
+    dailyLossPct: clamp(pick(p.dailyLossPct, DEFAULT_RISK.dailyLossPct), 0.1, 50),
+  };
+}
+
+export function riskPlan(ledger, plan) {
+  const { riskPct, stopPct, dailyLossPct } = riskSettings(plan);
+  const capital = Math.max(0, ledger.currentCapital || 0);
+  const hasCapital = capital > 0.5;
+  const riskAmount = hasCapital ? (capital * riskPct) / 100 : 0;
+  const rawPosition = hasCapital ? riskAmount / (stopPct / 100) : 0;
+  const capped = hasCapital && rawPosition > capital + 0.5;
+  const position = Math.min(capital, rawPosition);
+  const maxLoss = (position * stopPct) / 100;
+  const actualRiskPct = capital > 0.5 ? (maxLoss / capital) * 100 : 0;
+
+  const today = ledger.today;
+  const dayBase = today && today.capital > 0.5 ? today.capital : capital;
+  const dailyLimit = dayBase > 0.5 ? (dayBase * dailyLossPct) / 100 : 0;
+  const todayLoss = today ? Math.max(0, Number(today.expense) || 0) : 0;
+  const dailyRemaining = Math.max(0, dailyLimit - todayLoss);
+  const stoppedToday = dailyLimit > 0.5 && todayLoss + EPS >= dailyLimit;
+  const stopOutsLeft = maxLoss > 0.5 ? Math.floor((dailyRemaining + EPS) / maxLoss) : 0;
+
+  const hourTarget = hasCapital ? capital * (ledger.mult - 1) : 0;
+  const rMultiple = maxLoss > 0.5 && hourTarget > 0.5 ? hourTarget / maxLoss : 0;
+  const wipeOuts = maxLoss > 0.5 ? Math.ceil(capital / maxLoss - 1e-9) : 0;
+
+  return {
+    riskPct,
+    stopPct,
+    dailyLossPct,
+    capital,
+    hasCapital,
+    riskAmount,
+    position,
+    capped,
+    maxLoss,
+    actualRiskPct,
+    dayBase,
+    dailyLimit,
+    todayLoss,
+    dailyRemaining,
+    stoppedToday,
+    stopOutsLeft,
+    hourTarget,
+    rMultiple,
+    wipeOuts,
+  };
+}
+
 export function projectionRunway(ledger, plan, today, count = 7) {
   const { mult, hours } = planRates(plan);
   const t = ledger.today;

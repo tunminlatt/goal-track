@@ -9,6 +9,7 @@ import Hero from './components/Hero';
 import AddEntry from './components/AddEntry';
 import SafeWithdraw from './components/SafeWithdraw';
 import LossCheck from './components/LossCheck';
+import RiskSizing from './components/RiskSizing';
 import Cashflow from './components/Cashflow';
 import Projection from './components/Projection';
 import PeriodCards from './components/PeriodCards';
@@ -127,6 +128,10 @@ export default function App() {
     showToast('Plan updated');
   };
 
+  const handleRiskChange = (patch) => {
+    setData((d) => ({ ...d, plan: { ...d.plan, ...patch } }));
+  };
+
   const handleRestart = () => {
     setData((d) => ({ ...d, plan: { ...d.plan, startDate: today }, entries: [], skips: [] }));
     setSelectedDate(today);
@@ -183,6 +188,7 @@ export default function App() {
         />
         <SafeWithdraw ledger={ledger} plan={plan} />
         <LossCheck ledger={ledger} plan={plan} />
+        <RiskSizing ledger={ledger} plan={plan} onRiskChange={handleRiskChange} />
         <Cashflow ledger={ledger} plan={plan} />
         <Projection ledger={ledger} plan={plan} today={today} />
         <PeriodCards ledger={ledger} plan={plan} today={today} />
